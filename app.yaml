@@ -1,0 +1,25 @@
+kind: wasmer.io/App.v0
+name: farmacia
+owner: lcr12345love
+package: .
+description: Panel administrativo de farmacia
+
+capabilities:
+  database:
+    engine: postgres
+
+locality:
+  regions:
+    - fr-roub1
+
+scaling:
+  mode: single_concurrency
+
+jobs:
+  - name: migrate-and-seed
+    trigger: post-deployment
+    timeout: 5m
+    action:
+      execute:
+        command: migrate
+app_id: da_nkPI5tJUqArV

@@ -5,7 +5,6 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /up
-    preDeployCommand: php artisan migrate --force --no-interaction
     envVars:
       - key: APP_NAME
         value: Farmacia

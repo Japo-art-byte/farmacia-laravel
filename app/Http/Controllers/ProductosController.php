@@ -11,11 +11,10 @@ use App\Models\Sinonimia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use RuntimeException;
+use Throwable;
 
 class ProductosController extends Controller
 {
@@ -77,7 +76,13 @@ class ProductosController extends Controller
 
     public function imagen(int $productoId): Response|RedirectResponse
     {
-        $imagen = Producto::query()->whereKey($productoId)->value('imagen');
+        try {
+            $imagen = Producto::query()->whereKey($productoId)->value('imagen');
+        } catch (Throwable $e) {
+            report($e);
+
+            return self::imagenRespaldo('Producto');
+        }
 
         if (! is_string($imagen) || $imagen === '') {
             abort(404);
@@ -116,17 +121,21 @@ class ProductosController extends Controller
         $validated = $this->validateProducto($request);
         $validated['usa_receta'] = $request->boolean('usa_receta');
 
-        if ($request->hasFile('imagen')) {
-            $validated['imagen'] = self::imagenDesdeArchivo($request->file('imagen'));
-            $validated['imagen_generada'] = false;
-        } else {
-            $validated['imagen'] = Producto::generarImagen($this->contextoImagen($validated));
-            $validated['imagen_generada'] = true;
+        try {
+            if ($request->hasFile('imagen')) {
+                $validated['imagen'] = self::imagenDataUri($request->file('imagen'), 'la imagen del producto');
+                $validated['imagen_generada'] = false;
+            } else {
+                $validated['imagen'] = Producto::generarImagen($this->contextoImagen($validated));
+                $validated['imagen_generada'] = true;
+            }
+
+            $this->limpiarCamposDeFormulario($validated);
+
+            Producto::query()->create($validated);
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'la imagen del producto');
         }
-
-        $this->limpiarCamposDeFormulario($validated);
-
-        Producto::query()->create($validated);
 
         return redirect()
             ->route('admin.productos.index', array_filter(['search' => $request->input('search')]))
@@ -138,19 +147,23 @@ class ProductosController extends Controller
         $validated = $this->validateProducto($request, $producto);
         $validated['usa_receta'] = $request->boolean('usa_receta');
 
-        if ($request->hasFile('imagen')) {
-            $validated['imagen'] = self::imagenDesdeArchivo($request->file('imagen'));
-            $validated['imagen_generada'] = false;
-        } elseif ($request->boolean('regenerar_imagen') || ! $producto->imagen) {
-            $validated['imagen'] = Producto::generarImagen($this->contextoImagen($validated, $producto));
-            $validated['imagen_generada'] = true;
-        } else {
-            unset($validated['imagen'], $validated['imagen_generada']);
+        try {
+            if ($request->hasFile('imagen')) {
+                $validated['imagen'] = self::imagenDataUri($request->file('imagen'), 'la imagen del producto');
+                $validated['imagen_generada'] = false;
+            } elseif ($request->boolean('regenerar_imagen') || ! $producto->imagen) {
+                $validated['imagen'] = Producto::generarImagen($this->contextoImagen($validated, $producto));
+                $validated['imagen_generada'] = true;
+            } else {
+                unset($validated['imagen'], $validated['imagen_generada']);
+            }
+
+            $this->limpiarCamposDeFormulario($validated);
+
+            $producto->update($validated);
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'la imagen del producto');
         }
-
-        $this->limpiarCamposDeFormulario($validated);
-
-        $producto->update($validated);
 
         return redirect()
             ->route('admin.productos.index', array_filter(['search' => $request->input('search')]))
@@ -214,51 +227,6 @@ class ProductosController extends Controller
             $validated['_producto_id'],
             $validated['search']
         );
-    }
-
-    private static function imagenDesdeArchivo(UploadedFile $archivo): string
-    {
-        $contenido = $archivo->getContent();
-
-        if ($contenido === '') {
-            throw new RuntimeException('No se pudo leer la imagen subida.');
-        }
-
-        $contenido = self::optimizarJpeg($contenido) ?: $contenido;
-
-        return 'data:image/jpeg;base64,'.base64_encode($contenido);
-    }
-
-    private static function optimizarJpeg(string $contenido): ?string
-    {
-        if (! function_exists('imagecreatefromstring') || ! function_exists('imagejpeg') || ! function_exists('imagecreatetruecolor')) {
-            return null;
-        }
-
-        $origen = @imagecreatefromstring($contenido);
-        if ($origen === false) {
-            return null;
-        }
-
-        $ancho = imagesx($origen);
-        $alto = imagesy($origen);
-        $factor = min(1, 1200 / max($ancho, $alto));
-
-        if ($factor < 1) {
-            $nuevoAncho = max(1, (int) round($ancho * $factor));
-            $nuevoAlto = max(1, (int) round($alto * $factor));
-            $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
-            imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
-            imagedestroy($origen);
-            $origen = $destino;
-        }
-
-        ob_start();
-        imagejpeg($origen, null, 82);
-        $resultado = ob_get_clean();
-        imagedestroy($origen);
-
-        return is_string($resultado) && $resultado !== '' ? $resultado : null;
     }
 
     /**

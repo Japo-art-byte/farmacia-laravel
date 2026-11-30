@@ -6,8 +6,10 @@ use App\Models\InspeccionTecnica;
 use App\Models\Producto;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 class InspeccionTecnicaController extends Controller
 {
@@ -45,8 +47,14 @@ class InspeccionTecnicaController extends Controller
         $validated = $this->validateInspeccion($request);
         $this->limpiarCamposDeFormulario($validated);
 
-        $inspeccion = InspeccionTecnica::query()->create($validated);
-        $this->regenerarImagenSiCorresponde($inspeccion->producto()->firstOrFail());
+        try {
+            DB::transaction(function () use ($validated): void {
+                $inspeccion = InspeccionTecnica::query()->create($validated);
+                $this->regenerarImagenSiCorresponde($inspeccion->producto()->firstOrFail());
+            });
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'la imagen del producto');
+        }
 
         return redirect()
             ->route('admin.inspecciones_tecnicas.index', array_filter(['search' => $request->input('search')]))
@@ -58,14 +66,20 @@ class InspeccionTecnicaController extends Controller
         $validated = $this->validateInspeccion($request);
         $this->limpiarCamposDeFormulario($validated);
 
-        $productoAnterior = $inspeccion->producto()->firstOrFail();
-        $inspeccion->update($validated);
-        $producto = $inspeccion->producto()->firstOrFail();
+        try {
+            DB::transaction(function () use ($inspeccion, $validated): void {
+                $productoAnterior = $inspeccion->producto()->firstOrFail();
+                $inspeccion->update($validated);
+                $producto = $inspeccion->producto()->firstOrFail();
 
-        if ($producto->isNot($productoAnterior)) {
-            $this->regenerarImagenSiCorresponde($productoAnterior);
+                if ($producto->isNot($productoAnterior)) {
+                    $this->regenerarImagenSiCorresponde($productoAnterior);
+                }
+                $this->regenerarImagenSiCorresponde($producto);
+            });
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'la imagen del producto');
         }
-        $this->regenerarImagenSiCorresponde($producto);
 
         return redirect()
             ->route('admin.inspecciones_tecnicas.index', array_filter(['search' => $request->input('search')]))
@@ -74,10 +88,16 @@ class InspeccionTecnicaController extends Controller
 
     public function destroy(Request $request, InspeccionTecnica $inspeccion): RedirectResponse
     {
-        $producto = $inspeccion->producto()->firstOrFail();
-        $inspeccion->delete();
+        try {
+            DB::transaction(function () use ($inspeccion): void {
+                $producto = $inspeccion->producto()->firstOrFail();
+                $inspeccion->delete();
 
-        $this->regenerarImagenSiCorresponde($producto);
+                $this->regenerarImagenSiCorresponde($producto);
+            });
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'la imagen del producto');
+        }
 
         return redirect()
             ->route('admin.inspecciones_tecnicas.index', array_filter(['search' => $request->input('search')]))

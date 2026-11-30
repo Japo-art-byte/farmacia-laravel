@@ -260,4 +260,22 @@ class ProductoManagementTest extends TestCase
             ->get(route('admin.productos.imagen', ['productoId' => $producto->id]))
             ->assertRedirect(asset('assets/images/productos/MED-001.jpg'));
     }
+
+    public function test_failed_product_image_save_shows_a_simple_error_and_creates_nothing(): void
+    {
+        $user = User::factory()->create();
+
+        DB::statement("CREATE TRIGGER fallo_guardado_imagen BEFORE INSERT ON productos BEGIN SELECT RAISE(ABORT, 'fallo'); END");
+
+        $response = $this->actingAs($user)
+            ->from(route('admin.productos.index'))
+            ->post(route('admin.productos.store'), [
+                'codigo_producto' => 'MED-FALLO',
+                'imagen' => UploadedFile::fake()->image('producto.jpg', 120, 120),
+            ]);
+
+        $response->assertRedirect(route('admin.productos.index'))
+            ->assertSessionHas('error', 'No se pudo guardar la imagen del producto.');
+        $this->assertDatabaseMissing('productos', ['codigo_producto' => 'MED-FALLO']);
+    }
 }

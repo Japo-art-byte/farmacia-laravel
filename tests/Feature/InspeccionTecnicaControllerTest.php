@@ -7,6 +7,7 @@ use App\Models\Producto;
 use App\Models\User;
 use Database\Seeders\InspeccionTecnicaSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -85,6 +86,32 @@ class InspeccionTecnicaControllerTest extends TestCase
         $this->assertStringContainsString('Empaque íntegro y lote legible', $producto->ultimaInspeccionTecnica->resumen());
         $this->assertNotSame($imagenAnterior, $producto->imagen);
         $this->assertStringContainsString('Empaque íntegro y lote legible', base64_decode(substr($producto->imagen, strlen('data:image/svg+xml;base64,'))));
+    }
+
+    public function test_failed_product_image_regeneration_shows_a_simple_error_and_rolls_back(): void
+    {
+        $user = User::factory()->create();
+        $producto = Producto::factory()->create([
+            'codigo_producto' => 'MED-FALLO-INS',
+            'imagen' => Producto::generarImagen(['codigo' => 'MED-FALLO-INS', 'comercial' => 'Prueba']),
+            'imagen_generada' => true,
+        ]);
+
+        DB::statement("CREATE TRIGGER fallo_regeneracion_imagen BEFORE UPDATE ON productos BEGIN SELECT RAISE(ABORT, 'fallo'); END");
+
+        $response = $this->actingAs($user)
+            ->from(route('admin.inspecciones_tecnicas.index'))
+            ->post(route('admin.inspecciones_tecnicas.store'), [
+                'producto_id' => $producto->id,
+                'fecha' => '2026-11-28',
+                'inspector' => 'Japo',
+                'resultado' => 'aprobado',
+                'hallazgos' => 'Lote revisado sin hallazgos',
+            ]);
+
+        $response->assertRedirect(route('admin.inspecciones_tecnicas.index'))
+            ->assertSessionHas('error', 'No se pudo guardar la imagen del producto.');
+        $this->assertDatabaseMissing('inspecciones_tecnicas', ['producto_id' => $producto->id]);
     }
 
     public function test_inspection_requires_product_date_and_result(): void

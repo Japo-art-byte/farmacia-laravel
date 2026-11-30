@@ -26,6 +26,7 @@ services:
         value: array
       - key: DB_CONNECTION
         value: pgsql
+      # Usar el host directo de Neon: el pooler rompe DB::transaction (SQLSTATE 25P02).
       - key: DB_URL
         sync: false
       - key: DB_SSLMODE

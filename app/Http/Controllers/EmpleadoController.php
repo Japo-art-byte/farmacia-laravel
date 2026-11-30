@@ -8,11 +8,9 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use RuntimeException;
 use Spatie\Permission\Models\Role;
 use Throwable;
 
@@ -73,7 +71,9 @@ class EmpleadoController extends Controller
     {
         try {
             $avatar = Empleado::query()->whereKey($empleadoId)->value('avatar');
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return self::imagenRespaldo('Avatar');
         }
 
@@ -112,25 +112,29 @@ class EmpleadoController extends Controller
         $email = $validated['email'];
         unset($validated['email']);
 
-        DB::transaction(function () use ($validated, $email, $avatarSubido): void {
-            $role = Role::query()->firstOrCreate([
-                'name' => 'Empleado',
-                'guard_name' => 'web',
-            ]);
-            $usuario = User::query()->create([
-                'name' => trim($validated['nombres'].' '.$validated['apellidos']),
-                'email' => $email,
-                'password' => $validated['numero_doc'],
-            ]);
-            $usuario->assignRole($role);
+        try {
+            DB::transaction(function () use ($validated, $email, $avatarSubido): void {
+                $role = Role::query()->firstOrCreate([
+                    'name' => 'Empleado',
+                    'guard_name' => 'web',
+                ]);
+                $usuario = User::query()->create([
+                    'name' => trim($validated['nombres'].' '.$validated['apellidos']),
+                    'email' => $email,
+                    'password' => $validated['numero_doc'],
+                ]);
+                $usuario->assignRole($role);
 
-            if ($avatarSubido !== null) {
-                $validated['avatar'] = self::avatarDesdeArchivo($avatarSubido);
-            }
+                if ($avatarSubido !== null) {
+                    $validated['avatar'] = self::imagenDataUri($avatarSubido, 'el avatar del empleado');
+                }
 
-            $validated['usuario_id'] = $usuario->id;
-            Empleado::query()->create($validated);
-        });
+                $validated['usuario_id'] = $usuario->id;
+                Empleado::query()->create($validated);
+            });
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'el avatar del empleado');
+        }
 
         return redirect()
             ->route('admin.empleados.index', array_filter(['search' => $request->input('search')]))
@@ -144,25 +148,29 @@ class EmpleadoController extends Controller
         $email = $validated['email'];
         unset($validated['email']);
 
-        DB::transaction(function () use ($empleado, $validated, $email, $avatarSubido): void {
-            $role = Role::query()->firstOrCreate([
-                'name' => 'Empleado',
-                'guard_name' => 'web',
-            ]);
-            $empleado->usuario->update([
-                'name' => trim($validated['nombres'].' '.$validated['apellidos']),
-                'email' => $email,
-            ]);
-            $empleado->usuario->syncRoles([$role]);
+        try {
+            DB::transaction(function () use ($empleado, $validated, $email, $avatarSubido): void {
+                $role = Role::query()->firstOrCreate([
+                    'name' => 'Empleado',
+                    'guard_name' => 'web',
+                ]);
+                $empleado->usuario->update([
+                    'name' => trim($validated['nombres'].' '.$validated['apellidos']),
+                    'email' => $email,
+                ]);
+                $empleado->usuario->syncRoles([$role]);
 
-            if ($avatarSubido !== null) {
-                $validated['avatar'] = self::avatarDesdeArchivo($avatarSubido);
-            } else {
-                unset($validated['avatar']);
-            }
+                if ($avatarSubido !== null) {
+                    $validated['avatar'] = self::imagenDataUri($avatarSubido, 'el avatar del empleado');
+                } else {
+                    unset($validated['avatar']);
+                }
 
-            $empleado->update($validated);
-        });
+                $empleado->update($validated);
+            });
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'el avatar del empleado');
+        }
 
         return redirect()
             ->route('admin.empleados.index', array_filter(['search' => $request->input('search')]))
@@ -229,50 +237,5 @@ class EmpleadoController extends Controller
             'avatar' => 'avatar',
             'estado' => 'estado',
         ]);
-    }
-
-    private static function avatarDesdeArchivo(UploadedFile $archivo): string
-    {
-        $contenido = $archivo->getContent();
-
-        if ($contenido === '') {
-            throw new RuntimeException('No se pudo leer el avatar subido.');
-        }
-
-        $contenido = self::optimizarJpeg($contenido) ?: $contenido;
-
-        return 'data:image/jpeg;base64,'.base64_encode($contenido);
-    }
-
-    private static function optimizarJpeg(string $contenido): ?string
-    {
-        if (! function_exists('imagecreatefromstring') || ! function_exists('imagejpeg') || ! function_exists('imagecreatetruecolor')) {
-            return null;
-        }
-
-        $origen = @imagecreatefromstring($contenido);
-        if ($origen === false) {
-            return null;
-        }
-
-        $ancho = imagesx($origen);
-        $alto = imagesy($origen);
-        $factor = min(1, 1200 / max($ancho, $alto));
-
-        if ($factor < 1) {
-            $nuevoAncho = max(1, (int) round($ancho * $factor));
-            $nuevoAlto = max(1, (int) round($alto * $factor));
-            $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
-            imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
-            imagedestroy($origen);
-            $origen = $destino;
-        }
-
-        ob_start();
-        imagejpeg($origen, null, 82);
-        $resultado = ob_get_clean();
-        imagedestroy($origen);
-
-        return is_string($resultado) && $resultado !== '' ? $resultado : null;
     }
 }

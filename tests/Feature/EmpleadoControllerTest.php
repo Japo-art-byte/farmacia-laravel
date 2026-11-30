@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -364,6 +365,32 @@ class EmpleadoControllerTest extends TestCase
             ->assertSee('&lt;script&gt;alert(&quot;profesion&quot;)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert("empleado")</script>', false)
             ->assertDontSee('<script>alert("profesion")</script>', false);
+    }
+
+    public function test_failed_avatar_save_shows_a_simple_error_and_keeps_the_previous_avatar(): void
+    {
+        $user = User::factory()->create();
+        $sucursal = Sucursal::factory()->create();
+        $empleado = Empleado::query()->create($this->empleadoAttributes($user, $sucursal, [
+            'avatar' => 'data:image/jpeg;base64,'.base64_encode('avatar-anterior'),
+        ]));
+        $avatarAnterior = $empleado->avatar;
+
+        DB::statement("CREATE TRIGGER fallo_guardado_avatar BEFORE UPDATE ON empleados BEGIN SELECT RAISE(ABORT, 'fallo'); END");
+
+        $response = $this->actingAs($user)
+            ->from(route('admin.empleados.index'))
+            ->put(
+                route('admin.empleados.update', $empleado),
+                array_merge(
+                    $this->employeeFormAttributes($user, $sucursal),
+                    ['avatar' => UploadedFile::fake()->image('avatar-nuevo.jpg', 120, 120)],
+                ),
+            );
+
+        $response->assertRedirect(route('admin.empleados.index'))
+            ->assertSessionHas('error', 'No se pudo guardar el avatar del empleado.');
+        $this->assertSame($avatarAnterior, $empleado->fresh()->avatar);
     }
 
     /**

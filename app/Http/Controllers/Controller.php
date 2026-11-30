@@ -5,11 +5,16 @@ namespace App\Http\Controllers;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controller as BaseController;
+use RuntimeException;
+use Throwable;
 
 class Controller extends BaseController
 {
     use AuthorizesRequests, ValidatesRequests;
+
+    public const CODIGO_ERROR_IMAGEN = 9001;
 
     protected static function imagenRespaldo(string $etiqueta): Response
     {
@@ -26,5 +31,55 @@ class Controller extends BaseController
             ->header('Cache-Control', 'public, max-age=60')
             ->header('X-Content-Type-Options', 'nosniff')
             ->header('Content-Security-Policy', "default-src 'none'");
+    }
+
+    protected static function imagenDataUri(UploadedFile $archivo, string $etiqueta): string
+    {
+        $contenido = $archivo->getContent();
+
+        if ($contenido === '') {
+            throw new RuntimeException("No se pudo guardar {$etiqueta}.", self::CODIGO_ERROR_IMAGEN);
+        }
+
+        $contenido = self::optimizarJpeg($contenido) ?: $contenido;
+
+        return 'data:image/jpeg;base64,'.base64_encode($contenido);
+    }
+
+    protected static function falloAlGuardarImagen(Throwable $e, string $etiqueta): never
+    {
+        throw new RuntimeException("No se pudo guardar {$etiqueta}.", self::CODIGO_ERROR_IMAGEN, $e);
+    }
+
+    protected static function optimizarJpeg(string $contenido): ?string
+    {
+        if (! function_exists('imagecreatefromstring') || ! function_exists('imagejpeg') || ! function_exists('imagecreatetruecolor')) {
+            return null;
+        }
+
+        $origen = @imagecreatefromstring($contenido);
+        if ($origen === false) {
+            return null;
+        }
+
+        $ancho = imagesx($origen);
+        $alto = imagesy($origen);
+        $factor = min(1, 1200 / max($ancho, $alto));
+
+        if ($factor < 1) {
+            $nuevoAncho = max(1, (int) round($ancho * $factor));
+            $nuevoAlto = max(1, (int) round($alto * $factor));
+            $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
+            imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
+            imagedestroy($origen);
+            $origen = $destino;
+        }
+
+        ob_start();
+        imagejpeg($origen, null, 82);
+        $resultado = ob_get_clean();
+        imagedestroy($origen);
+
+        return is_string($resultado) && $resultado !== '' ? $resultado : null;
     }
 }

@@ -6,11 +6,9 @@ use App\Models\Ajuste;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use JsonException;
-use RuntimeException;
 use Throwable;
 
 class AjusteController extends Controller
@@ -51,7 +49,9 @@ class AjusteController extends Controller
     {
         try {
             $logo = Ajuste::query()->value('logo');
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return self::imagenRespaldo('Logo');
         }
 
@@ -100,13 +100,17 @@ class AjusteController extends Controller
 
         $logoSubido = $request->file('logo');
 
-        if ($logoSubido !== null) {
-            $validated['logo'] = self::logoDesdeArchivo($logoSubido);
-        }
+        try {
+            if ($logoSubido !== null) {
+                $validated['logo'] = self::imagenDataUri($logoSubido, 'el logo');
+            }
 
-        $ajuste = Ajuste::query()->firstOrNew();
-        $ajuste->fill($validated);
-        $ajuste->save();
+            $ajuste = Ajuste::query()->firstOrNew();
+            $ajuste->fill($validated);
+            $ajuste->save();
+        } catch (Throwable $e) {
+            self::falloAlGuardarImagen($e, 'el logo');
+        }
 
         return redirect()
             ->route('admin.ajustes.index')
@@ -142,50 +146,5 @@ class AjusteController extends Controller
         }
 
         return $divisas;
-    }
-
-    private static function logoDesdeArchivo(UploadedFile $archivo): string
-    {
-        $contenido = $archivo->getContent();
-
-        if ($contenido === '') {
-            throw new RuntimeException('No se pudo leer el logo subido.');
-        }
-
-        $contenido = self::optimizarJpeg($contenido) ?: $contenido;
-
-        return 'data:image/jpeg;base64,'.base64_encode($contenido);
-    }
-
-    private static function optimizarJpeg(string $contenido): ?string
-    {
-        if (! function_exists('imagecreatefromstring') || ! function_exists('imagejpeg') || ! function_exists('imagecreatetruecolor')) {
-            return null;
-        }
-
-        $origen = @imagecreatefromstring($contenido);
-        if ($origen === false) {
-            return null;
-        }
-
-        $ancho = imagesx($origen);
-        $alto = imagesy($origen);
-        $factor = min(1, 1200 / max($ancho, $alto));
-
-        if ($factor < 1) {
-            $nuevoAncho = max(1, (int) round($ancho * $factor));
-            $nuevoAlto = max(1, (int) round($alto * $factor));
-            $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
-            imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
-            imagedestroy($origen);
-            $origen = $destino;
-        }
-
-        ob_start();
-        imagejpeg($origen, null, 82);
-        $resultado = ob_get_clean();
-        imagedestroy($origen);
-
-        return is_string($resultado) && $resultado !== '' ? $resultado : null;
     }
 }

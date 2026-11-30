@@ -6,6 +6,7 @@ use App\Models\Ajuste;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -212,6 +213,37 @@ class AjusteControllerTest extends TestCase
         ]);
 
         $this->assertSame($logo, Ajuste::query()->firstOrFail()->logo);
+    }
+
+    public function test_failed_logo_save_shows_a_simple_error_and_keeps_the_previous_logo(): void
+    {
+        $user = User::factory()->create();
+        $logoAnterior = 'data:image/jpeg;base64,'.base64_encode('logo-anterior');
+        Ajuste::query()->create([
+            'nombre' => 'Farmacia Central',
+            'direccion' => 'Calle Principal 123',
+            'telefono' => '5551234567',
+            'email' => 'contacto@farmacia.test',
+            'divisa' => 'MXN',
+            'logo' => $logoAnterior,
+        ]);
+
+        DB::statement("CREATE TRIGGER fallo_guardado_logo BEFORE UPDATE ON ajustes BEGIN SELECT RAISE(ABORT, 'fallo'); END");
+
+        $response = $this->actingAs($user)
+            ->from(route('admin.ajustes.index'))
+            ->post(route('admin.ajustes.store'), [
+                'nombre' => 'Farmacia Central',
+                'direccion' => 'Calle Principal 123',
+                'telefono' => '5551234567',
+                'email' => 'contacto@farmacia.test',
+                'divisa' => 'MXN',
+                'logo' => UploadedFile::fake()->image('logo-nuevo.jpg', 120, 80),
+            ]);
+
+        $response->assertRedirect(route('admin.ajustes.index'))
+            ->assertSessionHas('error', 'No se pudo guardar el logo.');
+        $this->assertSame($logoAnterior, Ajuste::query()->firstOrFail()->logo);
     }
 
     public function test_invalid_adjustments_are_not_saved(): void

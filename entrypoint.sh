@@ -1,4 +1,4 @@
-#!/bin/sh
+﻿#!/bin/sh
 set -e
 
 PORT="${PORT:-10000}"
@@ -18,5 +18,8 @@ until php artisan migrate --force; do
     echo "Reintentando migraciones en 5s (${intentos}/5)..." >&2
     sleep 5
 done
+
+# Sincronizar matriz de roles/permisos (idempotente). Útil en Render free sin Shell.
+php artisan db:seed --class=PermissionSeeder --force
 
 exec apache2-foreground

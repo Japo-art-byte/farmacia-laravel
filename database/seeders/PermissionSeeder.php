@@ -24,6 +24,7 @@ class PermissionSeeder extends Seeder
         'formas_farmaceuticas' => ['ver', 'crear', 'editar', 'eliminar'],
         'presentaciones' => ['ver', 'crear', 'editar', 'eliminar'],
         'denominaciones' => ['ver', 'crear', 'editar', 'eliminar'],
+        'sinonimias' => ['ver', 'crear', 'editar', 'eliminar'],
         'sucursales' => ['ver', 'crear', 'editar', 'eliminar'],
         'empleados' => ['ver', 'crear', 'editar', 'eliminar'],
         'productos' => ['ver', 'crear', 'editar', 'eliminar'],
@@ -40,11 +41,16 @@ class PermissionSeeder extends Seeder
         'Administrador' => null,
         'Contador' => [
             'dashboard.ver',
-            'ajustes.ver',
             'productos.ver',
             'inspecciones_tecnicas.ver',
             'empleados.ver',
             'sucursales.ver',
+            'categorias.ver',
+            'laboratorios.ver',
+            'formas_farmaceuticas.ver',
+            'presentaciones.ver',
+            'denominaciones.ver',
+            'sinonimias.ver',
         ],
         'Vendedor' => [
             'dashboard.ver',
@@ -56,10 +62,17 @@ class PermissionSeeder extends Seeder
             'formas_farmaceuticas.ver',
             'presentaciones.ver',
             'denominaciones.ver',
+            'sinonimias.ver',
         ],
         'Empleado' => [
             'dashboard.ver',
             'productos.ver',
+            'categorias.ver',
+            'laboratorios.ver',
+            'formas_farmaceuticas.ver',
+            'presentaciones.ver',
+            'denominaciones.ver',
+            'sinonimias.ver',
         ],
     ];
 
@@ -83,7 +96,7 @@ class PermissionSeeder extends Seeder
                 'guard_name' => 'web',
             ]);
 
-            $rol->givePermissionTo($permisos ?? $this->todosLosPermisos());
+            $rol->syncPermissions($permisos ?? $this->todosLosPermisos());
         }
     }
 

@@ -13,6 +13,38 @@ class LoginControllerTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
+    public function test_login_uses_the_project_logo_as_the_browser_icon(): void
+    {
+        $response = $this->get(route('login'));
+
+        $response->assertOk()
+            ->assertSee('<link rel="icon" type="image/png" href="'.asset('assets/static/images/japo-koi.png').'">', false);
+    }
+
+    public function test_password_recovery_page_uses_the_project_authentication_design(): void
+    {
+        $response = $this->get(route('password.request'));
+
+        $response->assertOk()
+            ->assertSee('auth-layout')
+            ->assertSee('Recupera tu contraseña')
+            ->assertSee('name="email"', false)
+            ->assertSee(route('login'), false)
+            ->assertSee(asset('assets/static/images/japo-koi.png'), false);
+    }
+
+    public function test_password_reset_page_uses_the_project_authentication_design(): void
+    {
+        $response = $this->get(route('password.reset', ['token' => 'token-de-prueba']));
+
+        $response->assertOk()
+            ->assertSee('auth-layout')
+            ->assertSee('Restablecer contraseña')
+            ->assertSee('name="email"', false)
+            ->assertSee('name="password"', false)
+            ->assertSee('name="password_confirmation"', false);
+    }
+
     public function test_seeded_account_can_sign_in_with_its_email_and_password(): void
     {
         $this->seed(DatabaseSeeder::class);

@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0">Sucursales</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createSucursalModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva sucursal
-            </button>
+            @can('sucursales.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createSucursalModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva sucursal
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -78,22 +80,26 @@
                                                 @endif
                                             </td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editSucursalModal-{{ $sucursal->id }}"
-                                                    aria-label="Editar sucursal {{ $sucursal->nombre }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteSucursalModal-{{ $sucursal->id }}"
-                                                    aria-label="Eliminar sucursal {{ $sucursal->nombre }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('sucursales.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editSucursalModal-{{ $sucursal->id }}"
+                                                        aria-label="Editar sucursal {{ $sucursal->nombre }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('sucursales.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteSucursalModal-{{ $sucursal->id }}"
+                                                        aria-label="Eliminar sucursal {{ $sucursal->nombre }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

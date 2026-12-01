@@ -56,6 +56,8 @@ class RoleController extends Controller
             ],
         ]);
 
+        $this->authorizeSystemRoleChanges(null, $validated['name']);
+
         DB::transaction(function () use ($validated): void {
             $role = Role::create([
                 'name' => $validated['name'],
@@ -91,6 +93,8 @@ class RoleController extends Controller
             ],
         ]);
 
+        $this->authorizeSystemRoleChanges($role->name, $validated['name']);
+
         DB::transaction(function () use ($role, $validated): void {
             $role->update(['name' => $validated['name']]);
             $role->syncPermissions($validated['permissions'] ?? []);
@@ -104,6 +108,7 @@ class RoleController extends Controller
     public function destroy(Request $request, Role $role): RedirectResponse
     {
         abort_unless($role->guard_name === 'web', 404);
+        $this->authorizeSystemRoleChanges($role->name);
 
         if ($role->users()->exists()) {
             return redirect()
@@ -116,5 +121,18 @@ class RoleController extends Controller
         return redirect()
             ->route('admin.roles.index', array_filter(['search' => $request->input('search')]))
             ->with('success', 'Rol eliminado correctamente.');
+    }
+
+    private function authorizeSystemRoleChanges(?string $currentName, ?string $requestedName = null): void
+    {
+        if (auth()->user()->hasRole('Super Admin')) {
+            return;
+        }
+
+        foreach ([$currentName, $requestedName] as $name) {
+            if (in_array($name, ['Super Admin', 'Administrador'], true)) {
+                abort(403);
+            }
+        }
     }
 }

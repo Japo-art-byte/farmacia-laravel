@@ -36,4 +36,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Empleado::class, 'usuario_id');
     }
+
+    public function passwordChangeRequests(): HasMany
+    {
+        return $this->hasMany(PasswordChangeRequest::class);
+    }
 }

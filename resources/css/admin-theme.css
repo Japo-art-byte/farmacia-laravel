@@ -239,6 +239,80 @@ html[data-bs-theme] .form-select:focus {
     color: var(--farmacia-text-primary);
 }
 
+.producto-autocomplete {
+    position: relative;
+}
+
+.producto-autocomplete-options {
+    position: absolute;
+    z-index: 1080;
+    top: calc(100% + .35rem);
+    right: 0;
+    left: 0;
+    display: flex;
+    max-height: min(16rem, 45vh);
+    flex-direction: column;
+    gap: .2rem;
+    overflow-y: auto;
+    padding: .35rem;
+    border: 1px solid var(--farmacia-border);
+    border-radius: .75rem;
+    background-color: var(--farmacia-surface);
+    color: var(--farmacia-text-primary);
+    box-shadow: 0 .75rem 1.75rem rgb(0 0 0 / 32%);
+    scrollbar-color: var(--farmacia-border) transparent;
+    scrollbar-width: thin;
+}
+
+.producto-autocomplete-options[hidden] {
+    display: none;
+}
+
+.producto-autocomplete-options.is-above {
+    top: auto;
+    bottom: calc(100% + .35rem);
+}
+
+.producto-autocomplete-option {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .12rem;
+    padding: .55rem .7rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--farmacia-text-primary);
+    text-align: left;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.producto-autocomplete-option:hover,
+.producto-autocomplete-option:focus-visible,
+.producto-autocomplete-option[aria-selected='true'] {
+    outline: none;
+    background-color: color-mix(in srgb, var(--farmacia-primary) 14%, var(--farmacia-surface));
+    color: var(--farmacia-text-primary);
+}
+
+.producto-autocomplete-name {
+    font-size: .9rem;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.producto-autocomplete-details,
+.producto-autocomplete-empty {
+    color: var(--farmacia-text-secondary);
+    font-size: .76rem;
+    line-height: 1.35;
+}
+
+.producto-autocomplete-empty {
+    padding: .65rem .7rem;
+}
+
 html[data-bs-theme] .form-check-input:checked {
     background-color: var(--farmacia-primary);
     border-color: var(--farmacia-primary);

@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0"><i class="bi bi-capsule me-2" aria-hidden="true"></i>Productos</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProductoModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nuevo producto
-            </button>
+            @can('productos.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createProductoModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nuevo producto
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -78,12 +80,16 @@
                                 <td>{{ $producto->presentacion?->nombre ?? '-' }}</td>
                                 <td>{{ $producto->laboratorio?->nombre ?? '-' }}</td>
                                 <td class="text-center text-nowrap">
-                                    <button type="button" class="btn btn-sm btn-success me-1" data-bs-toggle="modal" data-bs-target="#editProductoModal-{{ $producto->id }}" aria-label="Editar producto {{ $producto->codigo_producto }}">
-                                        <i class="bi bi-pencil-square"></i>
-                                    </button>
-                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteProductoModal-{{ $producto->id }}" aria-label="Eliminar producto {{ $producto->codigo_producto }}">
-                                        <i class="bi bi-trash-fill"></i>
-                                    </button>
+                                    @can('productos.editar')
+                                        <button type="button" class="btn btn-sm btn-success me-1" data-bs-toggle="modal" data-bs-target="#editProductoModal-{{ $producto->id }}" aria-label="Editar producto {{ $producto->codigo_producto }}">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                    @endcan
+                                    @can('productos.eliminar')
+                                        <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteProductoModal-{{ $producto->id }}" aria-label="Eliminar producto {{ $producto->codigo_producto }}">
+                                            <i class="bi bi-trash-fill"></i>
+                                        </button>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
@@ -230,7 +236,7 @@
     @endphp
 
     <div class="modal fade" id="createProductoModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <form method="POST" action="{{ route('admin.productos.store') }}" enctype="multipart/form-data">
                     @csrf
@@ -254,7 +260,7 @@
 
     @foreach ($productos as $producto)
         <div class="modal fade" id="editProductoModal-{{ $producto->id }}" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content">
                     <form method="POST" action="{{ route('admin.productos.update', $producto) }}" enctype="multipart/form-data">
                         @csrf
@@ -335,6 +341,222 @@
             if (miniaturas.length > 0) {
                 cargarSiguiente();
             }
+
+            const setFieldValue = (prefix, field, value) => {
+                const input = document.getElementById(`${prefix}-${field}`);
+                if (! input) {
+                    return;
+                }
+
+                if (input.type === 'checkbox') {
+                    input.checked = Boolean(value);
+                    return;
+                }
+
+                input.value = value === null || value === undefined ? '' : String(value);
+            };
+
+            const bindAutocomplete = (selector, dataId) => {
+                document.querySelectorAll(selector).forEach((input) => {
+                    const prefix = input.dataset.prefix;
+                    const dataInput = document.getElementById(`${prefix}-${dataId}`);
+                    const optionsList = document.getElementById(`${input.id}-options`);
+                    if (! dataInput || ! optionsList) {
+                        return;
+                    }
+
+                    let options = [];
+                    try {
+                        options = JSON.parse(dataInput.value || '[]');
+                    } catch (error) {
+                        console.error('No se pudieron cargar las sugerencias de productos.', error);
+                        return;
+                    }
+
+                    let visibleOptions = [];
+                    let activeOptionIndex = -1;
+                    const modalBody = input.closest('.modal-body');
+
+                    const closeOptions = () => {
+                        optionsList.hidden = true;
+                        optionsList.classList.remove('is-above');
+                        input.setAttribute('aria-expanded', 'false');
+                        input.removeAttribute('aria-activedescendant');
+                        activeOptionIndex = -1;
+                    };
+
+                    const positionOptions = () => {
+                        if (optionsList.hidden || ! modalBody) {
+                            return;
+                        }
+
+                        optionsList.classList.remove('is-above');
+                        const inputBounds = input.getBoundingClientRect();
+                        const bodyBounds = modalBody.getBoundingClientRect();
+                        const availableBelow = bodyBounds.bottom - inputBounds.bottom;
+                        const availableAbove = inputBounds.top - bodyBounds.top;
+                        const listHeight = Math.min(optionsList.scrollHeight, 256);
+
+                        if (availableBelow < listHeight && availableAbove > availableBelow) {
+                            optionsList.classList.add('is-above');
+                        }
+                    };
+
+                    const applyOption = (option) => {
+                        input.value = String(option.label || '');
+                        setFieldValue(prefix, 'nombre-comercial', option.nombre_comercial);
+                        setFieldValue(prefix, 'nombre-generico', option.nombre_generico);
+                        setFieldValue(prefix, 'sinonimia_id', option.sinonimia_id);
+                        setFieldValue(prefix, 'categoria_id', option.categoria_id);
+                        setFieldValue(prefix, 'forma_farmaceutica_id', option.forma_farmaceutica_id);
+                        setFieldValue(prefix, 'presentacion_id', option.presentacion_id);
+                        setFieldValue(prefix, 'laboratorio_id', option.laboratorio_id);
+                        setFieldValue(prefix, 'concentracion', option.concentracion);
+                        setFieldValue(prefix, 'unidad-medida', option.unidad_medida);
+                        setFieldValue(prefix, 'accion-terapeutica', option.accion_terapeutica);
+                        setFieldValue(prefix, 'extras', option.extras);
+                        setFieldValue(prefix, 'usa-receta', option.usa_receta);
+                    };
+
+                    const exactMatch = () => {
+                        const typed = input.value.trim().toLowerCase();
+
+                        return typed
+                            ? options.find((option) => String(option.label || '').trim().toLowerCase() === typed)
+                            : null;
+                    };
+
+                    const renderOptions = () => {
+                        const typed = input.value.trim().toLowerCase();
+                        visibleOptions = options.filter((option) => {
+                            const searchableText = [
+                                option.label,
+                                option.nombre_comercial,
+                                option.nombre_generico,
+                                option.concentracion,
+                                option.unidad_medida,
+                            ]
+                                .filter((value) => value !== null && value !== undefined)
+                                .join(' ')
+                                .toLowerCase();
+
+                            return typed === '' || searchableText.includes(typed);
+                        });
+
+                        optionsList.replaceChildren();
+                        activeOptionIndex = -1;
+
+                        if (visibleOptions.length === 0) {
+                            const emptyMessage = document.createElement('div');
+                            emptyMessage.className = 'producto-autocomplete-empty';
+                            emptyMessage.textContent = 'Sin coincidencias. Puedes conservar el texto escrito.';
+                            optionsList.append(emptyMessage);
+                        } else {
+                            visibleOptions.forEach((option, index) => {
+                                const button = document.createElement('button');
+                                button.type = 'button';
+                                button.id = `${optionsList.id}-option-${index}`;
+                                button.className = 'producto-autocomplete-option';
+                                button.setAttribute('role', 'option');
+                                button.setAttribute('aria-selected', 'false');
+
+                                const name = document.createElement('span');
+                                name.className = 'producto-autocomplete-name';
+                                name.textContent = String(option.label || '');
+                                button.append(name);
+
+                                const relatedName = option.nombre_comercial === option.label
+                                    ? option.nombre_generico
+                                    : option.nombre_comercial;
+                                const concentration = [option.concentracion, option.unidad_medida]
+                                    .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+                                    .join(' ');
+                                const details = [relatedName, concentration]
+                                    .filter((value) => value !== null && value !== undefined && String(value).trim() !== '')
+                                    .join(' · ');
+
+                                if (details !== '') {
+                                    const description = document.createElement('span');
+                                    description.className = 'producto-autocomplete-details';
+                                    description.textContent = details;
+                                    button.append(description);
+                                }
+
+                                button.addEventListener('mousedown', (event) => event.preventDefault());
+                                button.addEventListener('click', () => {
+                                    applyOption(option);
+                                    closeOptions();
+                                });
+                                optionsList.append(button);
+                            });
+                        }
+
+                        optionsList.hidden = false;
+                        input.setAttribute('aria-expanded', 'true');
+                        positionOptions();
+                    };
+
+                    const activateOption = (index) => {
+                        const optionButtons = Array.from(optionsList.querySelectorAll('[role="option"]'));
+                        if (optionButtons.length === 0) {
+                            return;
+                        }
+
+                        activeOptionIndex = (index + optionButtons.length) % optionButtons.length;
+                        optionButtons.forEach((button, buttonIndex) => {
+                            button.setAttribute('aria-selected', String(buttonIndex === activeOptionIndex));
+                        });
+                        input.setAttribute('aria-activedescendant', optionButtons[activeOptionIndex].id);
+                        optionButtons[activeOptionIndex].scrollIntoView({ block: 'nearest' });
+                    };
+
+                    input.addEventListener('focus', renderOptions);
+                    input.addEventListener('input', () => {
+                        const match = exactMatch();
+                        if (match) {
+                            applyOption(match);
+                        }
+                        renderOptions();
+                    });
+                    input.addEventListener('change', () => {
+                        const match = exactMatch();
+                        if (match) {
+                            applyOption(match);
+                        }
+                        closeOptions();
+                    });
+                    input.addEventListener('blur', closeOptions);
+                    input.addEventListener('keydown', (event) => {
+                        if (event.key === 'ArrowDown') {
+                            event.preventDefault();
+                            if (optionsList.hidden) {
+                                renderOptions();
+                            }
+                            activateOption(activeOptionIndex + 1);
+                        } else if (event.key === 'ArrowUp') {
+                            event.preventDefault();
+                            if (optionsList.hidden) {
+                                renderOptions();
+                            }
+                            activateOption(activeOptionIndex < 0 ? visibleOptions.length - 1 : activeOptionIndex - 1);
+                        } else if (event.key === 'Enter' && activeOptionIndex >= 0) {
+                            event.preventDefault();
+                            applyOption(visibleOptions[activeOptionIndex]);
+                            closeOptions();
+                        } else if (event.key === 'Escape') {
+                            closeOptions();
+                        }
+                    });
+
+                    if (modalBody) {
+                        modalBody.addEventListener('scroll', positionOptions);
+                    }
+                    window.addEventListener('resize', positionOptions);
+                });
+            };
+
+            bindAutocomplete('.js-producto-nombre-comercial', 'producto-autocomplete-data');
+            bindAutocomplete('.js-producto-nombre-generico', 'generico-autocomplete-data');
         });
     </script>
 @endsection

@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0"><i class="bi bi-globe2 me-2" aria-hidden="true"></i>Denominaciones</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createDenominacionModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva denominación
-            </button>
+            @can('denominaciones.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createDenominacionModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva denominación
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -71,30 +73,36 @@
                                                 @endif
                                             </td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-primary me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#sinonimiasModal-{{ $denominacion->id }}"
-                                                    aria-label="Gestionar sinonimias de {{ $denominacion->nombre }}">
-                                                    <i class="bi bi-list-ul" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editDenominacionModal-{{ $denominacion->id }}"
-                                                    aria-label="Editar denominación {{ $denominacion->nombre }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteDenominacionModal-{{ $denominacion->id }}"
-                                                    aria-label="Eliminar denominación {{ $denominacion->nombre }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @canany(['sinonimias.ver', 'sinonimias.crear', 'sinonimias.editar', 'sinonimias.eliminar'])
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-primary me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#sinonimiasModal-{{ $denominacion->id }}"
+                                                        aria-label="Gestionar sinonimias de {{ $denominacion->nombre }}">
+                                                        <i class="bi bi-list-ul" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcanany
+                                                @can('denominaciones.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editDenominacionModal-{{ $denominacion->id }}"
+                                                        aria-label="Editar denominación {{ $denominacion->nombre }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('denominaciones.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteDenominacionModal-{{ $denominacion->id }}"
+                                                        aria-label="Eliminar denominación {{ $denominacion->nombre }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty
@@ -245,29 +253,31 @@
                             <div class="alert alert-danger" role="alert">Revisa los datos de la sinonimia.</div>
                         @endif
 
-                        <form method="POST" action="{{ route('admin.denominaciones.sinonimias.store', $denominacion) }}">
-                            @csrf
-                            <input type="hidden" name="search" value="{{ $search }}">
-                            <input type="hidden" name="_sinonimia_form" value="{{ $formularioSinonimiaCrear }}">
-                            <input type="hidden" name="_sinonimia_denominacion_id" value="{{ $denominacion->id }}">
-                            <label for="create-sinonimia-{{ $denominacion->id }}" class="form-label">Nueva sinonimia</label>
-                            <div class="input-group">
-                                <input
-                                    id="create-sinonimia-{{ $denominacion->id }}"
-                                    type="text"
-                                    name="nombre"
-                                    class="form-control @if ($errorSinonimiaCrear && $errors->has('nombre')) is-invalid @endif"
-                                    value="{{ $errorSinonimiaCrear ? old('nombre') : '' }}"
-                                    maxlength="255"
-                                    required>
-                                <button type="submit" class="btn btn-primary">Agregar</button>
-                            </div>
-                            @if ($errorSinonimiaCrear)
-                                @error('nombre')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                                @enderror
-                            @endif
-                        </form>
+                        @can('sinonimias.crear')
+                            <form method="POST" action="{{ route('admin.denominaciones.sinonimias.store', $denominacion) }}">
+                                @csrf
+                                <input type="hidden" name="search" value="{{ $search }}">
+                                <input type="hidden" name="_sinonimia_form" value="{{ $formularioSinonimiaCrear }}">
+                                <input type="hidden" name="_sinonimia_denominacion_id" value="{{ $denominacion->id }}">
+                                <label for="create-sinonimia-{{ $denominacion->id }}" class="form-label">Nueva sinonimia</label>
+                                <div class="input-group">
+                                    <input
+                                        id="create-sinonimia-{{ $denominacion->id }}"
+                                        type="text"
+                                        name="nombre"
+                                        class="form-control @if ($errorSinonimiaCrear && $errors->has('nombre')) is-invalid @endif"
+                                        value="{{ $errorSinonimiaCrear ? old('nombre') : '' }}"
+                                        maxlength="255"
+                                        required>
+                                    <button type="submit" class="btn btn-primary">Agregar</button>
+                                </div>
+                                @if ($errorSinonimiaCrear)
+                                    @error('nombre')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                @endif
+                            </form>
+                        @endcan
 
                         <hr>
 
@@ -277,38 +287,44 @@
                                 $errorSinonimiaEditar = old('_sinonimia_form') === $formularioSinonimiaEditar;
                             @endphp
                             <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 mb-2">
-                                <form method="POST" action="{{ route('admin.denominaciones.sinonimias.update', [$denominacion, $sinonimia]) }}" class="flex-grow-1">
-                                    @csrf
-                                    @method('PUT')
-                                    <input type="hidden" name="search" value="{{ $search }}">
-                                    <input type="hidden" name="_sinonimia_form" value="{{ $formularioSinonimiaEditar }}">
-                                    <input type="hidden" name="_sinonimia_denominacion_id" value="{{ $denominacion->id }}">
-                                    <div class="input-group">
-                                        <input
-                                            type="text"
-                                            name="nombre"
-                                            class="form-control @if ($errorSinonimiaEditar && $errors->has('nombre')) is-invalid @endif"
-                                            value="{{ $errorSinonimiaEditar ? old('nombre') : $sinonimia->nombre }}"
-                                            maxlength="255"
-                                            aria-label="Editar sinonimia {{ $sinonimia->nombre }}"
-                                            required>
-                                        <button type="submit" class="btn btn-sm btn-outline-primary">Guardar</button>
-                                    </div>
-                                    @if ($errorSinonimiaEditar)
-                                        @error('nombre')
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
-                                    @endif
-                                </form>
-                                <form method="POST" action="{{ route('admin.denominaciones.sinonimias.destroy', [$denominacion, $sinonimia]) }}">
-                                    @csrf
-                                    @method('DELETE')
-                                    <input type="hidden" name="search" value="{{ $search }}">
-                                    <input type="hidden" name="_sinonimia_denominacion_id" value="{{ $denominacion->id }}">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Eliminar sinonimia {{ $sinonimia->nombre }}">
-                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                    </button>
-                                </form>
+                                @can('sinonimias.editar')
+                                    <form method="POST" action="{{ route('admin.denominaciones.sinonimias.update', [$denominacion, $sinonimia]) }}" class="flex-grow-1">
+                                        @csrf
+                                        @method('PUT')
+                                        <input type="hidden" name="search" value="{{ $search }}">
+                                        <input type="hidden" name="_sinonimia_form" value="{{ $formularioSinonimiaEditar }}">
+                                        <input type="hidden" name="_sinonimia_denominacion_id" value="{{ $denominacion->id }}">
+                                        <div class="input-group">
+                                            <input
+                                                type="text"
+                                                name="nombre"
+                                                class="form-control @if ($errorSinonimiaEditar && $errors->has('nombre')) is-invalid @endif"
+                                                value="{{ $errorSinonimiaEditar ? old('nombre') : $sinonimia->nombre }}"
+                                                maxlength="255"
+                                                aria-label="Editar sinonimia {{ $sinonimia->nombre }}"
+                                                required>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Guardar</button>
+                                        </div>
+                                        @if ($errorSinonimiaEditar)
+                                            @error('nombre')
+                                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                            @enderror
+                                        @endif
+                                    </form>
+                                @else
+                                    <div class="flex-grow-1">{{ $sinonimia->nombre }}</div>
+                                @endcan
+                                @can('sinonimias.eliminar')
+                                    <form method="POST" action="{{ route('admin.denominaciones.sinonimias.destroy', [$denominacion, $sinonimia]) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <input type="hidden" name="search" value="{{ $search }}">
+                                        <input type="hidden" name="_sinonimia_denominacion_id" value="{{ $denominacion->id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Eliminar sinonimia {{ $sinonimia->nombre }}">
+                                            <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                @endcan
                             </div>
                         @empty
                             <p class="text-muted mb-0">Sin sinonimias registradas.</p>

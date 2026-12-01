@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0">Roles</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nuevo rol
-            </button>
+            @can('roles.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nuevo rol
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -66,22 +68,28 @@
                                             <td>{{ $roles->firstItem() + $loop->iteration - 1 }}</td>
                                             <td class="text-break">{{ $role->name }}</td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editRoleModal-{{ $role->id }}"
-                                                    aria-label="Editar rol {{ $role->name }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteRoleModal-{{ $role->id }}"
-                                                    aria-label="Eliminar rol {{ $role->name }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @if (! in_array($role->name, ['Super Admin', 'Administrador'], true) || auth()->user()->hasRole('Super Admin'))
+                                                    @can('roles.editar')
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-success me-1"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#editRoleModal-{{ $role->id }}"
+                                                            aria-label="Editar rol {{ $role->name }}">
+                                                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                        </button>
+                                                    @endcan
+                                                    @can('roles.eliminar')
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-danger"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#deleteRoleModal-{{ $role->id }}"
+                                                            aria-label="Eliminar rol {{ $role->name }}">
+                                                            <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                        </button>
+                                                    @endcan
+                                                @endif
                                             </td>
                                         </tr>
                                     @empty
@@ -104,6 +112,7 @@
         </div>
     </div>
 
+    @can('roles.crear')
     <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -178,6 +187,7 @@
             </div>
         </div>
     </div>
+    @endcan
 
     @foreach ($roles as $role)
         @php
@@ -187,6 +197,8 @@
                 : $role->permissions->modelKeys();
         @endphp
 
+        @if (! in_array($role->name, ['Super Admin', 'Administrador'], true) || auth()->user()->hasRole('Super Admin'))
+        @can('roles.editar')
         <div
             class="modal fade"
             id="editRoleModal-{{ $role->id }}"
@@ -265,7 +277,9 @@
                 </div>
             </div>
         </div>
+        @endcan
 
+        @can('roles.eliminar')
         <div
             class="modal fade"
             id="deleteRoleModal-{{ $role->id }}"
@@ -300,6 +314,8 @@
                 </div>
             </div>
         </div>
+        @endcan
+        @endif
     @endforeach
 
     @if ($errors->any() && old('_role_form') === 'create')

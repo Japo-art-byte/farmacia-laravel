@@ -53,22 +53,26 @@
                                             <td>{{ $formasFarmaceuticas->firstItem() + $loop->iteration - 1 }}</td>
                                             <td class="text-break">{{ $formaFarmaceutica->etiqueta }}</td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editFormaFarmaceuticaModal-{{ $formaFarmaceutica->id }}"
-                                                    aria-label="Editar forma farmacéutica {{ $formaFarmaceutica->etiqueta }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteFormaFarmaceuticaModal-{{ $formaFarmaceutica->id }}"
-                                                    aria-label="Eliminar forma farmacéutica {{ $formaFarmaceutica->etiqueta }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('formas_farmaceuticas.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editFormaFarmaceuticaModal-{{ $formaFarmaceutica->id }}"
+                                                        aria-label="Editar forma farmacéutica {{ $formaFarmaceutica->etiqueta }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('formas_farmaceuticas.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteFormaFarmaceuticaModal-{{ $formaFarmaceutica->id }}"
+                                                        aria-label="Eliminar forma farmacéutica {{ $formaFarmaceutica->etiqueta }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

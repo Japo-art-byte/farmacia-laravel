@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>Laboratorios</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createLaboratorioModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nuevo laboratorio
-            </button>
+            @can('laboratorios.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createLaboratorioModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nuevo laboratorio
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -58,22 +60,26 @@
                                                 <i class="bi bi-box-seam me-1" aria-hidden="true"></i>{{ $laboratorio->nombre }}
                                             </td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editLaboratorioModal-{{ $laboratorio->id }}"
-                                                    aria-label="Editar laboratorio {{ $laboratorio->nombre }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteLaboratorioModal-{{ $laboratorio->id }}"
-                                                    aria-label="Eliminar laboratorio {{ $laboratorio->nombre }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('laboratorios.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editLaboratorioModal-{{ $laboratorio->id }}"
+                                                        aria-label="Editar laboratorio {{ $laboratorio->nombre }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('laboratorios.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteLaboratorioModal-{{ $laboratorio->id }}"
+                                                        aria-label="Eliminar laboratorio {{ $laboratorio->nombre }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

@@ -6,19 +6,23 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0">Empleados</h3>
-            <button
-                type="button"
-                class="btn btn-primary"
-                data-bs-toggle="modal"
-                data-bs-target="#createEmpleadoModal">
-                <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Nuevo empleado
-            </button>
+            @can('empleados.crear')
+                <button
+                    type="button"
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#createEmpleadoModal">
+                    <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Nuevo empleado
+                </button>
+            @endcan
         </div>
         @if ($sucursales->isEmpty())
             <div class="alert alert-warning mt-3" role="status">
                 Registra una sucursal antes de crear empleados.
                 @if ($sucursales->isEmpty())
-                    <a href="{{ route('admin.sucursales.index') }}" class="alert-link ms-2">Ir a sucursales</a>
+                    @can('sucursales.ver')
+                        <a href="{{ route('admin.sucursales.index') }}" class="alert-link ms-2">Ir a sucursales</a>
+                    @endcan
                 @endif
             </div>
         @endif
@@ -117,22 +121,26 @@
                                                 @endif
                                             </td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editEmpleadoModal-{{ $empleado->id }}"
-                                                    aria-label="Editar empleado {{ $empleado->nombres }} {{ $empleado->apellidos }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteEmpleadoModal-{{ $empleado->id }}"
-                                                    aria-label="Eliminar empleado {{ $empleado->nombres }} {{ $empleado->apellidos }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('empleados.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editEmpleadoModal-{{ $empleado->id }}"
+                                                        aria-label="Editar empleado {{ $empleado->nombres }} {{ $empleado->apellidos }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('empleados.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteEmpleadoModal-{{ $empleado->id }}"
+                                                        aria-label="Eliminar empleado {{ $empleado->nombres }} {{ $empleado->apellidos }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

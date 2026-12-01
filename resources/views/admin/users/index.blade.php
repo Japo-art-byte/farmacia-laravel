@@ -6,14 +6,89 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0">Usuarios</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal">
-                <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Nuevo usuario
-            </button>
+            @can('usuarios.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                    <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i>Nuevo usuario
+                </button>
+            @endcan
         </div>
     </div>
 
     <div class="page-content">
         <div class="row">
+            @if ($canReviewPasswordRequests)
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <h4 class="card-title mb-1">Solicitudes de recuperación de contraseña</h4>
+                                <p class="text-muted mb-0">Aprueba para activar la nueva contraseña propuesta o rechaza la solicitud.</p>
+                            </div>
+                            <span class="badge bg-warning text-dark">
+                                {{ $pendingPasswordRequests->total() }} pendientes
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            @if ($pendingPasswordRequests->isEmpty())
+                                <p class="text-muted text-center mb-0 py-3">No hay solicitudes pendientes.</p>
+                            @else
+                                <div class="table-responsive">
+                                    <table class="table table-striped align-middle mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Usuario</th>
+                                                <th scope="col">Última solicitud</th>
+                                                <th scope="col" class="text-center">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($pendingPasswordRequests as $passwordChangeRequest)
+                                                <tr>
+                                                    <td>
+                                                        <strong class="d-block text-break">{{ $passwordChangeRequest->user->name }}</strong>
+                                                        <span class="text-muted text-break">{{ $passwordChangeRequest->user->email }}</span>
+                                                    </td>
+                                                    <td>{{ $passwordChangeRequest->updated_at->format('d/m/Y H:i') }}</td>
+                                                    <td class="text-center text-nowrap">
+                                                        <form
+                                                            method="POST"
+                                                            action="{{ route('admin.users.password_requests.approve', $passwordChangeRequest) }}"
+                                                            class="d-inline">
+                                                            @csrf
+                                                            <button
+                                                                type="submit"
+                                                                class="btn btn-sm btn-success me-1"
+                                                                aria-label="Aprobar solicitud de {{ $passwordChangeRequest->user->name }}">
+                                                                <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Aprobar
+                                                            </button>
+                                                        </form>
+                                                        <form
+                                                            method="POST"
+                                                            action="{{ route('admin.users.password_requests.reject', $passwordChangeRequest) }}"
+                                                            class="d-inline">
+                                                            @csrf
+                                                            <button
+                                                                type="submit"
+                                                                class="btn btn-sm btn-danger"
+                                                                aria-label="Rechazar solicitud de {{ $passwordChangeRequest->user->name }}">
+                                                                <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Rechazar
+                                                            </button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="d-flex justify-content-center mt-3">
+                                    {{ $pendingPasswordRequests->links() }}
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <div class="col-12">
                 <div class="card">
                     <div class="card-header pb-0">
@@ -76,22 +151,30 @@
                                                 @endforelse
                                             </td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editUserModal-{{ $user->id }}"
-                                                    aria-label="Editar usuario {{ $user->name }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteUserModal-{{ $user->id }}"
-                                                    aria-label="Eliminar usuario {{ $user->name }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('usuarios.editar')
+                                                    @if (! $user->hasRole('Super Admin') || auth()->user()->hasRole('Super Admin'))
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-success me-1"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#editUserModal-{{ $user->id }}"
+                                                            aria-label="Editar usuario {{ $user->name }}">
+                                                            <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                        </button>
+                                                    @endif
+                                                @endcan
+                                                @can('usuarios.eliminar')
+                                                    @if (! $user->is(auth()->user()) && (! $user->hasRole('Super Admin') || auth()->user()->hasRole('Super Admin')))
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-sm btn-danger"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#deleteUserModal-{{ $user->id }}"
+                                                            aria-label="Eliminar usuario {{ $user->name }}">
+                                                            <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                        </button>
+                                                    @endif
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty
@@ -116,6 +199,7 @@
         </div>
     </div>
 
+    @can('usuarios.crear')
     <div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -247,6 +331,7 @@
             </div>
         </div>
     </div>
+    @endcan
 
     @foreach ($users as $user)
         @php
@@ -256,6 +341,8 @@
                 : $user->roles->first()?->id;
         @endphp
 
+        @can('usuarios.editar')
+        @if (! $user->hasRole('Super Admin') || auth()->user()->hasRole('Super Admin'))
         <div
             class="modal fade"
             id="editUserModal-{{ $user->id }}"
@@ -393,7 +480,11 @@
                 </div>
             </div>
         </div>
+        @endif
+        @endcan
 
+        @can('usuarios.eliminar')
+        @if (! $user->is(auth()->user()) && (! $user->hasRole('Super Admin') || auth()->user()->hasRole('Super Admin')))
         <div
             class="modal fade"
             id="deleteUserModal-{{ $user->id }}"
@@ -421,6 +512,8 @@
                 </div>
             </div>
         </div>
+        @endif
+        @endcan
     @endforeach
 
     @if ($errors->any() && old('_user_form') === 'create')

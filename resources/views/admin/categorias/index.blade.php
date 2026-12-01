@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0">Categorías</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCategoriaModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva categoría
-            </button>
+            @can('categorias.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createCategoriaModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva categoría
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -66,22 +68,26 @@
                                             <td>{{ $categorias->firstItem() + $loop->iteration - 1 }}</td>
                                             <td class="text-break">{{ $categoria->nombre }}</td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editCategoriaModal-{{ $categoria->id }}"
-                                                    aria-label="Editar categoría {{ $categoria->nombre }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteCategoriaModal-{{ $categoria->id }}"
-                                                    aria-label="Eliminar categoría {{ $categoria->nombre }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('categorias.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editCategoriaModal-{{ $categoria->id }}"
+                                                        aria-label="Editar categoría {{ $categoria->nombre }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('categorias.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteCategoriaModal-{{ $categoria->id }}"
+                                                        aria-label="Eliminar categoría {{ $categoria->nombre }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

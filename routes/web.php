@@ -11,6 +11,7 @@ use App\Http\Controllers\LaboratorioController;
 use App\Http\Controllers\PresentacionController;
 use App\Http\Controllers\ProductosController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SinonimiaController;
 use App\Http\Controllers\SucursalController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -19,7 +20,7 @@ Route::get('/', function () {
     return redirect()->route(auth()->check() ? 'home' : 'login');
 });
 
-Auth::routes(['register' => false]);
+Auth::routes();
 
 Route::get('/home', [Admin::class, 'index'])
     ->name('home')
@@ -56,6 +57,10 @@ Route::middleware(['auth', 'permission:usuarios.ver'])
     ->controller(UserController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::post('/password-requests/{passwordChangeRequest}/approve', 'approvePasswordChangeRequest')
+            ->name('password_requests.approve');
+        Route::post('/password-requests/{passwordChangeRequest}/reject', 'rejectPasswordChangeRequest')
+            ->name('password_requests.reject');
         Route::post('/', 'store')->name('store')->middleware('permission:usuarios.crear');
         Route::put('/{user}', 'update')->name('update')->middleware('permission:usuarios.editar');
         Route::delete('/{user}', 'destroy')->name('destroy')->middleware('permission:usuarios.eliminar');
@@ -124,11 +129,22 @@ Route::middleware(['auth', 'permission:denominaciones.ver'])
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store')->middleware('permission:denominaciones.crear');
-        Route::post('/{denominacion}/sinonimias', 'storeSinonimia')->name('sinonimias.store')->middleware('permission:denominaciones.crear');
-        Route::put('/{denominacion}/sinonimias/{sinonimia}', 'updateSinonimia')->name('sinonimias.update')->middleware('permission:denominaciones.editar');
-        Route::delete('/{denominacion}/sinonimias/{sinonimia}', 'destroySinonimia')->name('sinonimias.destroy')->middleware('permission:denominaciones.eliminar');
+        Route::post('/{denominacion}/sinonimias', 'storeSinonimia')->name('sinonimias.store')->middleware('permission:sinonimias.crear');
+        Route::put('/{denominacion}/sinonimias/{sinonimia}', 'updateSinonimia')->name('sinonimias.update')->middleware('permission:sinonimias.editar');
+        Route::delete('/{denominacion}/sinonimias/{sinonimia}', 'destroySinonimia')->name('sinonimias.destroy')->middleware('permission:sinonimias.eliminar');
         Route::put('/{denominacion}', 'update')->name('update')->middleware('permission:denominaciones.editar');
         Route::delete('/{denominacion}', 'destroy')->name('destroy')->middleware('permission:denominaciones.eliminar');
+    });
+
+Route::middleware(['auth', 'permission:sinonimias.ver'])
+    ->prefix('admin/sinonimias')
+    ->name('admin.sinonimias.')
+    ->controller(SinonimiaController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store')->middleware('permission:sinonimias.crear');
+        Route::put('/{sinonimia}', 'update')->name('update')->middleware('permission:sinonimias.editar');
+        Route::delete('/{sinonimia}', 'destroy')->name('destroy')->middleware('permission:sinonimias.eliminar');
     });
 
 Route::middleware(['auth', 'permission:inspecciones_tecnicas.ver'])

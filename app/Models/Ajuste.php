@@ -29,7 +29,9 @@ class Ajuste extends Model
                 return null;
             }
 
-            return route('admin.ajustes.logo');
+            $version = $this->updated_at?->getTimestamp();
+
+            return route('admin.ajustes.logo', $version === null ? [] : ['v' => $version]);
         });
     }
 }

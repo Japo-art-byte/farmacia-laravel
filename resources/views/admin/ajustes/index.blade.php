@@ -11,6 +11,7 @@
     <div class="page-content">
         <form action="{{ route('admin.ajustes.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
+            <fieldset class="border-0 p-0 m-0" @disabled(! auth()->user()->can('ajustes.editar'))>
 
             <div class="row">
                 <div class="col-12 col-lg-8">
@@ -192,11 +193,14 @@
             </div>
 
             <div class="d-flex justify-content-end mb-4">
-                <button type="submit" class="btn btn-primary">
-                    <i class="bi bi-save me-1" aria-hidden="true"></i>
-                    Guardar ajustes
-                </button>
+                @can('ajustes.editar')
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1" aria-hidden="true"></i>
+                        Guardar ajustes
+                    </button>
+                @endcan
             </div>
+            </fieldset>
         </form>
     </div>
 

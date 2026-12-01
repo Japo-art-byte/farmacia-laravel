@@ -26,7 +26,7 @@ class AjusteController extends Controller
     public function index(Request $request): View
     {
         $ajuste = Ajuste::query()
-            ->select(['id', 'nombre', 'descripcion', 'direccion', 'telefono', 'email', 'divisa', 'web'])
+            ->select(['id', 'nombre', 'descripcion', 'direccion', 'telefono', 'email', 'divisa', 'web', 'updated_at'])
             ->first();
 
         $tieneLogo = $ajuste !== null && Ajuste::query()
@@ -52,7 +52,7 @@ class AjusteController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return self::imagenRespaldo('Logo');
+            return $this->logoRespaldo();
         }
 
         if (! is_string($logo) || $logo === '') {
@@ -60,7 +60,7 @@ class AjusteController extends Controller
         }
 
         if (! str_starts_with($logo, 'data:')) {
-            return self::imagenRespaldo('Logo');
+            return $this->logoRespaldo();
         }
 
         if (! preg_match('/^data:([a-z0-9+\/.-]+);base64,(.+)$/s', $logo, $coincidencias)) {
@@ -78,9 +78,15 @@ class AjusteController extends Controller
 
         return response($contenido, 200)
             ->header('Content-Type', $mime)
-            ->header('Cache-Control', 'public, max-age=60')
+            ->header('Cache-Control', 'private, no-store, max-age=0')
             ->header('X-Content-Type-Options', 'nosniff')
             ->header('Content-Security-Policy', "default-src 'none'");
+    }
+
+    private function logoRespaldo(): Response
+    {
+        return self::imagenRespaldo('Logo')
+            ->header('Cache-Control', 'private, no-store, max-age=0');
     }
 
     public function store(Request $request): RedirectResponse

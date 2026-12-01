@@ -26,9 +26,9 @@ class FlashMessagesTest extends TestCase
             ->assertDontSee('alert alert-success', false);
     }
 
-    public function test_flash_messages_are_displayed_with_sweetalert_on_the_app_layout(): void
+    public function test_flash_messages_are_displayed_with_sweetalert_on_the_password_recovery_page(): void
     {
-        $message = 'Se envió el enlace para restablecer la contraseña.';
+        $message = 'Si existe una cuenta con ese correo, la solicitud quedará pendiente de autorización antes de actualizar la contraseña.';
 
         $this->withoutVite();
 

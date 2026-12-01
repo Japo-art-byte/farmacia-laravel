@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0">Presentaciones</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createPresentacionModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva presentación
-            </button>
+            @can('presentaciones.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createPresentacionModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva presentación
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -58,22 +60,26 @@
                                             <td>{{ $presentaciones->firstItem() + $loop->iteration - 1 }}</td>
                                             <td class="text-break">{{ $presentacion->nombre }}</td>
                                             <td class="text-center text-nowrap">
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editPresentacionModal-{{ $presentacion->id }}"
-                                                    aria-label="Editar presentación {{ $presentacion->nombre }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deletePresentacionModal-{{ $presentacion->id }}"
-                                                    aria-label="Eliminar presentación {{ $presentacion->nombre }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('presentaciones.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editPresentacionModal-{{ $presentacion->id }}"
+                                                        aria-label="Editar presentación {{ $presentacion->nombre }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('presentaciones.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deletePresentacionModal-{{ $presentacion->id }}"
+                                                        aria-label="Eliminar presentación {{ $presentacion->nombre }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

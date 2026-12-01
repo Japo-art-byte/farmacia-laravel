@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Categoria;
+use App\Models\DenominacionComunInternacional;
 use App\Models\FormaFarmaceutica;
 use App\Models\Laboratorio;
 use App\Models\Presentacion;
@@ -11,6 +12,7 @@ use App\Models\Sinonimia;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -25,52 +27,58 @@ class ProductosController extends Controller
         ]);
         $search = trim($validated['search'] ?? '');
 
+        $productos = Producto::query()
+            ->select([
+                'productos.id',
+                'productos.categoria_id',
+                'productos.codigo_producto',
+                'productos.codigo_barra',
+                'productos.sinonimia_id',
+                'productos.nombre_comercial',
+                'productos.nombre_generico',
+                'productos.forma_farmaceutica_id',
+                'productos.presentacion_id',
+                'productos.concentracion',
+                'productos.accion_terapeutica',
+                'productos.extras',
+                'productos.unidad_medida',
+                'productos.usa_receta',
+                'productos.laboratorio_id',
+                'productos.imagen_credito',
+                'productos.imagen_generada',
+                DB::raw("(productos.imagen is not null and productos.imagen <> '') as tiene_imagen"),
+            ])
+            ->with(['categoria', 'sinonimia.denominacionComunInternacional', 'formaFarmaceutica', 'presentacion', 'laboratorio', 'ultimaInspeccionTecnica'])
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('codigo_producto', 'like', '%'.$search.'%')
+                        ->orWhere('codigo_barra', 'like', '%'.$search.'%')
+                        ->orWhere('nombre_comercial', 'like', '%'.$search.'%')
+                        ->orWhere('nombre_generico', 'like', '%'.$search.'%')
+                        ->orWhereHas('sinonimia', function ($query) use ($search): void {
+                            $query->where('nombre', 'like', '%'.$search.'%')
+                                ->orWhereHas('denominacionComunInternacional', function ($query) use ($search): void {
+                                    $query->where('nombre', 'like', '%'.$search.'%');
+                                });
+                        });
+                });
+            })
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        $sinonimias = Sinonimia::query()->with('denominacionComunInternacional')->orderBy('nombre')->get();
+
         return view('admin.productos.index', [
-            'productos' => Producto::query()
-                ->select([
-                    'productos.id',
-                    'productos.categoria_id',
-                    'productos.codigo_producto',
-                    'productos.codigo_barra',
-                    'productos.sinonimia_id',
-                    'productos.nombre_comercial',
-                    'productos.nombre_generico',
-                    'productos.forma_farmaceutica_id',
-                    'productos.presentacion_id',
-                    'productos.concentracion',
-                    'productos.accion_terapeutica',
-                    'productos.extras',
-                    'productos.unidad_medida',
-                    'productos.usa_receta',
-                    'productos.laboratorio_id',
-                    'productos.imagen_credito',
-                    'productos.imagen_generada',
-                    DB::raw("(productos.imagen is not null and productos.imagen <> '') as tiene_imagen"),
-                ])
-                ->with(['categoria', 'sinonimia.denominacionComunInternacional', 'formaFarmaceutica', 'presentacion', 'laboratorio', 'ultimaInspeccionTecnica'])
-                ->when($search !== '', function ($query) use ($search): void {
-                    $query->where(function ($query) use ($search): void {
-                        $query->where('codigo_producto', 'like', '%'.$search.'%')
-                            ->orWhere('codigo_barra', 'like', '%'.$search.'%')
-                            ->orWhere('nombre_comercial', 'like', '%'.$search.'%')
-                            ->orWhere('nombre_generico', 'like', '%'.$search.'%')
-                            ->orWhereHas('sinonimia', function ($query) use ($search): void {
-                                $query->where('nombre', 'like', '%'.$search.'%')
-                                    ->orWhereHas('denominacionComunInternacional', function ($query) use ($search): void {
-                                        $query->where('nombre', 'like', '%'.$search.'%');
-                                    });
-                            });
-                    });
-                })
-                ->latest('id')
-                ->paginate(10)
-                ->withQueryString(),
+            'productos' => $productos,
             'search' => $search,
             'categorias' => Categoria::query()->orderBy('nombre')->get(),
-            'sinonimias' => Sinonimia::query()->with('denominacionComunInternacional')->orderBy('nombre')->get(),
+            'sinonimias' => $sinonimias,
             'formasFarmaceuticas' => FormaFarmaceutica::query()->orderBy('etiqueta')->get(),
             'presentaciones' => Presentacion::query()->orderBy('nombre')->get(),
             'laboratorios' => Laboratorio::query()->orderBy('nombre')->get(),
+            'productoAutocomplete' => $this->autocompleteOptions($sinonimias),
+            'genericoAutocomplete' => $this->genericAutocompleteOptions(),
         ]);
     }
 
@@ -227,6 +235,154 @@ class ProductosController extends Controller
             $validated['_producto_id'],
             $validated['search']
         );
+    }
+
+    /**
+     * @param  Collection<int, Sinonimia>  $sinonimias
+     * @return array<int, array<string, mixed>>
+     */
+    private function autocompleteOptions($sinonimias): array
+    {
+        $options = [];
+        $labels = [];
+
+        foreach ($sinonimias as $sinonimia) {
+            $producto = Producto::query()
+                ->where('sinonimia_id', $sinonimia->id)
+                ->latest('id')
+                ->first();
+
+            $labels[mb_strtolower(trim($sinonimia->nombre))] = true;
+            $options[] = [
+                'key' => 'sinonimia-'.$sinonimia->id,
+                'label' => $sinonimia->nombre,
+                'nombre_comercial' => $sinonimia->nombre,
+                'nombre_generico' => $sinonimia->denominacionComunInternacional?->nombre ?? $producto?->nombre_generico,
+                'sinonimia_id' => $sinonimia->id,
+                'categoria_id' => $producto?->categoria_id,
+                'forma_farmaceutica_id' => $producto?->forma_farmaceutica_id,
+                'presentacion_id' => $producto?->presentacion_id,
+                'laboratorio_id' => $producto?->laboratorio_id,
+                'concentracion' => $producto?->concentracion,
+                'unidad_medida' => $producto?->unidad_medida,
+                'accion_terapeutica' => $producto?->accion_terapeutica,
+                'extras' => $producto?->extras,
+                'usa_receta' => (bool) ($producto?->usa_receta ?? false),
+            ];
+        }
+
+        $productosConNombreComercial = Producto::query()
+            ->with('sinonimia.denominacionComunInternacional')
+            ->whereNotNull('nombre_comercial')
+            ->where('nombre_comercial', '<>', '')
+            ->latest('id')
+            ->get()
+            ->unique(fn (Producto $producto): string => mb_strtolower(trim((string) $producto->nombre_comercial)));
+
+        foreach ($productosConNombreComercial as $producto) {
+            $label = trim((string) $producto->nombre_comercial);
+            $key = mb_strtolower($label);
+            if ($label === '' || isset($labels[$key])) {
+                continue;
+            }
+
+            $labels[$key] = true;
+            $options[] = [
+                'key' => 'producto-'.$producto->id,
+                'label' => $label,
+                'nombre_comercial' => $label,
+                'nombre_generico' => $producto->sinonimia?->denominacionComunInternacional?->nombre ?: $producto->nombre_generico,
+                'sinonimia_id' => $producto->sinonimia_id,
+                'categoria_id' => $producto->categoria_id,
+                'forma_farmaceutica_id' => $producto->forma_farmaceutica_id,
+                'presentacion_id' => $producto->presentacion_id,
+                'laboratorio_id' => $producto->laboratorio_id,
+                'concentracion' => $producto->concentracion,
+                'unidad_medida' => $producto->unidad_medida,
+                'accion_terapeutica' => $producto->accion_terapeutica,
+                'extras' => $producto->extras,
+                'usa_receta' => (bool) $producto->usa_receta,
+            ];
+        }
+
+        usort($options, fn (array $a, array $b): int => strcasecmp((string) $a['label'], (string) $b['label']));
+
+        return array_values($options);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function genericAutocompleteOptions(): array
+    {
+        $options = [];
+
+        $productos = Producto::query()
+            ->with('sinonimia.denominacionComunInternacional')
+            ->where(function ($query): void {
+                $query->whereNotNull('nombre_generico')
+                    ->where('nombre_generico', '<>', '')
+                    ->orWhereNotNull('sinonimia_id');
+            })
+            ->latest('id')
+            ->get();
+
+        foreach ($productos as $producto) {
+            $label = trim((string) ($producto->sinonimia?->denominacionComunInternacional?->nombre ?: $producto->nombre_generico));
+            if ($label === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($label);
+            if (isset($options[$key])) {
+                continue;
+            }
+
+            $options[$key] = [
+                'label' => $label,
+                'nombre_comercial' => $producto->nombre_comercial ?: $producto->sinonimia?->nombre,
+                'nombre_generico' => $label,
+                'sinonimia_id' => $producto->sinonimia_id,
+                'categoria_id' => $producto->categoria_id,
+                'forma_farmaceutica_id' => $producto->forma_farmaceutica_id,
+                'presentacion_id' => $producto->presentacion_id,
+                'laboratorio_id' => $producto->laboratorio_id,
+                'concentracion' => $producto->concentracion,
+                'unidad_medida' => $producto->unidad_medida,
+                'accion_terapeutica' => $producto->accion_terapeutica,
+                'extras' => $producto->extras,
+                'usa_receta' => (bool) $producto->usa_receta,
+            ];
+        }
+
+        foreach (DenominacionComunInternacional::query()->orderBy('nombre')->pluck('nombre') as $nombre) {
+            $label = trim($nombre);
+            if ($label === '') {
+                continue;
+            }
+
+            $key = mb_strtolower($label);
+            $options[$key] ??= [
+                'label' => $label,
+                'nombre_comercial' => null,
+                'nombre_generico' => $label,
+                'sinonimia_id' => null,
+                'categoria_id' => null,
+                'forma_farmaceutica_id' => null,
+                'presentacion_id' => null,
+                'laboratorio_id' => null,
+                'concentracion' => null,
+                'unidad_medida' => null,
+                'accion_terapeutica' => null,
+                'extras' => null,
+                'usa_receta' => false,
+            ];
+        }
+
+        $genericos = array_values($options);
+        usort($genericos, fn (array $a, array $b): int => strcasecmp((string) $a['label'], (string) $b['label']));
+
+        return $genericos;
     }
 
     /**

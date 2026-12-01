@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PasswordChangeRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class UserController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
         ]);
         $search = trim($validated['search'] ?? '');
+        $canReviewPasswordRequests = auth()->user()->hasRole(['Administrador', 'Super Admin']);
 
         return view('admin.users.index', [
             'users' => User::query()
@@ -33,10 +35,102 @@ class UserController extends Controller
                 ->withQueryString(),
             'roles' => Role::query()
                 ->where('guard_name', 'web')
+                ->when(! auth()->user()->hasRole('Super Admin'), function ($query): void {
+                    $query->where('name', '<>', 'Super Admin');
+                })
                 ->orderBy('name')
                 ->get(),
             'search' => $search,
+            'canReviewPasswordRequests' => $canReviewPasswordRequests,
+            'pendingPasswordRequests' => $canReviewPasswordRequests
+                ? PasswordChangeRequest::query()
+                    ->with('user')
+                    ->where('status', PasswordChangeRequest::STATUS_PENDING)
+                    ->oldest()
+                    ->paginate(10, ['*'], 'requests_page')
+                    ->withQueryString()
+                : collect(),
         ]);
+    }
+
+    public function approvePasswordChangeRequest(PasswordChangeRequest $passwordChangeRequest): RedirectResponse
+    {
+        $this->authorizePasswordChangeRequestReview();
+
+        $result = DB::transaction(function () use ($passwordChangeRequest): string {
+            $request = PasswordChangeRequest::query()
+                ->lockForUpdate()
+                ->findOrFail($passwordChangeRequest->getKey());
+
+            if ($request->status !== PasswordChangeRequest::STATUS_PENDING) {
+                return 'already_reviewed';
+            }
+
+            if ($request->new_password_hash === null) {
+                return 'missing_password';
+            }
+
+            $user = $request->user;
+            $user->password = $request->new_password_hash;
+            $user->save();
+
+            $request->update([
+                'status' => PasswordChangeRequest::STATUS_APPROVED,
+                'new_password_hash' => null,
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+
+            return 'approved';
+        });
+
+        if ($result !== 'approved') {
+            $message = $result === 'already_reviewed'
+                ? 'Esta solicitud ya fue atendida.'
+                : 'No se encontró una nueva contraseña para aplicar. El usuario debe enviar otra solicitud.';
+
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', $message);
+        }
+
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', 'Solicitud aprobada. La nueva contraseña ya está activa.');
+    }
+
+    public function rejectPasswordChangeRequest(PasswordChangeRequest $passwordChangeRequest): RedirectResponse
+    {
+        $this->authorizePasswordChangeRequestReview();
+
+        $rejected = DB::transaction(function () use ($passwordChangeRequest): bool {
+            $request = PasswordChangeRequest::query()
+                ->lockForUpdate()
+                ->findOrFail($passwordChangeRequest->getKey());
+
+            if ($request->status !== PasswordChangeRequest::STATUS_PENDING) {
+                return false;
+            }
+
+            $request->update([
+                'status' => PasswordChangeRequest::STATUS_REJECTED,
+                'new_password_hash' => null,
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+
+            return true;
+        });
+
+        if (! $rejected) {
+            return redirect()
+                ->route('admin.users.index')
+                ->with('error', 'Esta solicitud ya fue atendida.');
+        }
+
+        return redirect()
+            ->route('admin.users.index')
+            ->with('success', 'Solicitud rechazada.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -56,14 +150,17 @@ class UserController extends Controller
             'role_id' => 'rol',
         ]);
 
-        DB::transaction(function () use ($validated): void {
+        $role = Role::query()->findOrFail((int) $validated['role_id']);
+        $this->authorizeRoleAssignment($role);
+
+        DB::transaction(function () use ($validated, $role): void {
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'password' => $validated['password'],
             ]);
 
-            $user->syncRoles([(int) $validated['role_id']]);
+            $user->syncRoles([$role->getKey()]);
         });
 
         return redirect()
@@ -95,6 +192,7 @@ class UserController extends Controller
         ]);
 
         $rolSolicitado = Role::query()->findOrFail((int) $validated['role_id']);
+        $this->authorizeRoleAssignment($rolSolicitado);
 
         if ($user->is(auth()->user()) && ! $user->hasRole($rolSolicitado)) {
             return redirect()
@@ -106,6 +204,12 @@ class UserController extends Controller
             return redirect()
                 ->route('admin.users.index', array_filter(['search' => $request->input('search')]))
                 ->with('error', 'Solo un Super Admin puede cambiar el rol de otro Super Admin.');
+        }
+
+        if ($user->hasRole('Super Admin') && ! auth()->user()->hasRole('Super Admin')) {
+            return redirect()
+                ->route('admin.users.index', array_filter(['search' => $request->input('search')]))
+                ->with('error', 'Solo un Super Admin puede modificar otro usuario Super Admin.');
         }
 
         DB::transaction(function () use ($user, $validated): void {
@@ -135,6 +239,12 @@ class UserController extends Controller
                 ->with('error', 'No puedes eliminar tu propio usuario.');
         }
 
+        if ($user->hasRole('Super Admin') && ! auth()->user()->hasRole('Super Admin')) {
+            return redirect()
+                ->route('admin.users.index', array_filter(['search' => $request->input('search')]))
+                ->with('error', 'Solo un Super Admin puede eliminar otro usuario Super Admin.');
+        }
+
         if ($user->empleados()->exists()) {
             return redirect()
                 ->route('admin.users.index', array_filter(['search' => $request->input('search')]))
@@ -146,5 +256,15 @@ class UserController extends Controller
         return redirect()
             ->route('admin.users.index', array_filter(['search' => $request->input('search')]))
             ->with('success', 'Usuario eliminado correctamente.');
+    }
+
+    private function authorizeRoleAssignment(Role $role): void
+    {
+        abort_unless($role->name !== 'Super Admin' || auth()->user()->hasRole('Super Admin'), 403);
+    }
+
+    private function authorizePasswordChangeRequestReview(): void
+    {
+        abort_unless(auth()->user()->hasRole(['Administrador', 'Super Admin']), 403);
     }
 }

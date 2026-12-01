@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -211,5 +212,32 @@ class RoleControllerTest extends TestCase
 
         $response->assertSessionHasErrors('permissions.0');
         $this->assertDatabaseMissing('roles', ['name' => 'Operador']);
+    }
+
+    public function test_administrator_cannot_edit_or_delete_system_roles(): void
+    {
+        $this->seed(PermissionSeeder::class);
+        $administrator = User::factory()->create();
+        $administrator->assignRole('Administrador');
+        $superAdminRole = Role::query()->where('name', 'Super Admin')->firstOrFail();
+        $administratorRole = Role::query()->where('name', 'Administrador')->firstOrFail();
+
+        $this->actingAs($administrator)
+            ->get(route('admin.roles.index'))
+            ->assertOk()
+            ->assertDontSee('data-bs-target="#editRoleModal-'.$superAdminRole->id.'"', false)
+            ->assertDontSee('data-bs-target="#deleteRoleModal-'.$administratorRole->id.'"', false);
+
+        $this->actingAs($administrator)
+            ->put(route('admin.roles.update', $superAdminRole), [
+                'name' => 'Rol renombrado',
+            ])
+            ->assertForbidden();
+
+        $this->delete(route('admin.roles.destroy', $administratorRole))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('roles', ['id' => $superAdminRole->id, 'name' => 'Super Admin']);
+        $this->assertDatabaseHas('roles', ['id' => $administratorRole->id, 'name' => 'Administrador']);
     }
 }

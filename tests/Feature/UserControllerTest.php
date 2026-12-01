@@ -91,6 +91,30 @@ class UserControllerTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'prueba@example.com']);
     }
 
+    public function test_administrator_cannot_assign_the_super_admin_role(): void
+    {
+        $this->seed(PermissionSeeder::class);
+        $administrator = User::factory()->create();
+        $administrator->assignRole('Administrador');
+        $superAdminRole = Role::query()->where('name', 'Super Admin')->firstOrFail();
+
+        $this->actingAs($administrator)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertDontSee('<option value="'.$superAdminRole->id.'"', false);
+
+        $response = $this->actingAs($administrator)->post(route('admin.users.store'), [
+            'name' => 'Usuario privilegiado',
+            'email' => 'privilegiado@example.com',
+            'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
+            'role_id' => $superAdminRole->id,
+        ]);
+
+        $response->assertForbidden();
+        $this->assertDatabaseMissing('users', ['email' => 'privilegiado@example.com']);
+    }
+
     public function test_user_profile_and_role_are_updated_without_changing_blank_password(): void
     {
         $authenticatedUser = User::factory()->create();
@@ -206,6 +230,27 @@ class UserControllerTest extends TestCase
         $response->assertRedirect(route('admin.users.index'))
             ->assertSessionHas('error', 'Solo un Super Admin puede cambiar el rol de otro Super Admin.');
         $this->assertTrue($superAdmin->fresh()->hasRole($rolSuperAdmin));
+    }
+
+    public function test_administrator_cannot_delete_a_super_admin_user(): void
+    {
+        $this->seed(PermissionSeeder::class);
+        $administrator = User::factory()->create();
+        $administrator->assignRole('Administrador');
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('Super Admin');
+
+        $this->actingAs($administrator)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertDontSee('data-bs-target="#editUserModal-'.$superAdmin->id.'"', false)
+            ->assertDontSee('data-bs-target="#deleteUserModal-'.$superAdmin->id.'"', false);
+
+        $response = $this->actingAs($administrator)->delete(route('admin.users.destroy', $superAdmin));
+
+        $response->assertRedirect(route('admin.users.index'))
+            ->assertSessionHas('error', 'Solo un Super Admin puede eliminar otro usuario Super Admin.');
+        $this->assertDatabaseHas('users', ['id' => $superAdmin->id]);
     }
 
     public function test_super_admin_can_change_another_super_admin_role(): void

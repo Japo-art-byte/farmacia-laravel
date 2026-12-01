@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\DenominacionComunInternacional;
 use App\Models\InspeccionTecnica;
 use App\Models\Producto;
+use App\Models\Sinonimia;
 use App\Models\User;
 use Database\Seeders\ProductoImagenSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -177,6 +179,47 @@ class ProductoManagementTest extends TestCase
             ->assertSee('id="verProductoModal-'.$producto->id.'"', false)
             ->assertSee('Visualizar producto MED-VISOR')
             ->assertSee('Ver inspecciones');
+    }
+
+    public function test_product_form_uses_generic_name_and_offers_existing_product_details(): void
+    {
+        $user = User::factory()->create();
+        $categoryId = DB::table('categorias')->insertGetId(['nombre' => 'Medicamentos']);
+        $laboratoryId = DB::table('laboratorios')->insertGetId(['nombre' => 'Laboratorio de prueba']);
+        $denominacion = DenominacionComunInternacional::query()->create(['nombre' => 'Generic demo']);
+        $sinonimia = Sinonimia::query()->create([
+            'denominacion_comun_internacional_id' => $denominacion->id,
+            'nombre' => 'Generic brand',
+        ]);
+        DenominacionComunInternacional::query()->create(['nombre' => 'Generic catalog item']);
+
+        Producto::factory()->create([
+            'codigo_producto' => 'MED-AUTOCOMPLETE',
+            'sinonimia_id' => $sinonimia->id,
+            'nombre_comercial' => 'Current product name',
+            'nombre_generico' => 'Generic demo',
+            'categoria_id' => $categoryId,
+            'laboratorio_id' => $laboratoryId,
+            'extras' => 'Mint flavor',
+        ]);
+
+        $response = $this->actingAs($user)
+            ->get(route('admin.productos.index'))
+            ->assertOk()
+            ->assertSee('Nombre genérico')
+            ->assertSee('Generic demo')
+            ->assertDontSee('Nombre genérico farmacéutico');
+
+        $this->assertStringContainsString('"label":"Generic demo"', $response->getContent());
+        $this->assertStringContainsString('"nombre_comercial":"Current product name"', $response->getContent());
+        $this->assertStringContainsString('"sinonimia_id":'.$sinonimia->id, $response->getContent());
+        $this->assertStringContainsString('"categoria_id":'.$categoryId, $response->getContent());
+        $this->assertStringContainsString('"laboratorio_id":'.$laboratoryId, $response->getContent());
+        $this->assertStringContainsString('"extras":"Mint flavor"', $response->getContent());
+        $this->assertStringContainsString('"label":"Generic catalog item"', $response->getContent());
+        $this->assertStringContainsString('aria-controls="create-nombre-comercial-options"', $response->getContent());
+        $this->assertStringContainsString('aria-controls="create-nombre-generico-options"', $response->getContent());
+        $this->assertStringNotContainsString('<datalist', $response->getContent());
     }
 
     public function test_product_rejects_a_non_jpg_image(): void

@@ -9,29 +9,76 @@
 @endif
 
 <div class="row g-3">
-    <div class="col-md-6">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-codigo-producto">Código de producto</label>
         <input id="{{ $prefix }}-codigo-producto" type="text" name="codigo_producto" class="form-control @error('codigo_producto') is-invalid @enderror" value="{{ $value('codigo_producto') }}" maxlength="50" required>
         @error('codigo_producto')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
-    <div class="col-md-6">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-codigo-barra">Código de barras</label>
         <input id="{{ $prefix }}-codigo-barra" type="text" name="codigo_barra" class="form-control @error('codigo_barra') is-invalid @enderror" value="{{ $value('codigo_barra') }}" maxlength="50">
         @error('codigo_barra')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
-    <div class="col-md-6">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-nombre-comercial">Nombre comercial</label>
-        <input id="{{ $prefix }}-nombre-comercial" type="text" name="nombre_comercial" class="form-control @error('nombre_comercial') is-invalid @enderror" value="{{ $value('nombre_comercial') }}" maxlength="150">
+        <div class="producto-autocomplete">
+            <input
+                id="{{ $prefix }}-nombre-comercial"
+                type="text"
+                name="nombre_comercial"
+                class="form-control js-producto-nombre-comercial @error('nombre_comercial') is-invalid @enderror"
+                value="{{ $value('nombre_comercial') }}"
+                maxlength="150"
+                autocomplete="off"
+                data-prefix="{{ $prefix }}"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="{{ $prefix }}-nombre-comercial-options">
+            <div
+                id="{{ $prefix }}-nombre-comercial-options"
+                class="producto-autocomplete-options"
+                role="listbox"
+                aria-label="Productos comerciales disponibles"
+                hidden></div>
+        </div>
+        <div class="form-text">Escribe o selecciona un nombre para autocompletar datos relacionados.</div>
         @error('nombre_comercial')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
-    <div class="col-md-6">
-        <label class="form-label" for="{{ $prefix }}-nombre-generico">Nombre genérico farmacéutico</label>
-        <input id="{{ $prefix }}-nombre-generico" type="text" name="nombre_generico" class="form-control @error('nombre_generico') is-invalid @enderror" value="{{ $value('nombre_generico') }}" maxlength="150">
+    <div class="col-sm-6">
+        <label class="form-label" for="{{ $prefix }}-nombre-generico">Nombre genérico</label>
+        <div class="producto-autocomplete">
+            <input
+                id="{{ $prefix }}-nombre-generico"
+                type="text"
+                name="nombre_generico"
+                class="form-control js-producto-nombre-generico @error('nombre_generico') is-invalid @enderror"
+                value="{{ $value('nombre_generico') }}"
+                maxlength="150"
+                autocomplete="off"
+                data-prefix="{{ $prefix }}"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="{{ $prefix }}-nombre-generico-options">
+            <div
+                id="{{ $prefix }}-nombre-generico-options"
+                class="producto-autocomplete-options"
+                role="listbox"
+                aria-label="Nombres genéricos disponibles"
+                hidden></div>
+        </div>
+        <div class="form-text">Escribe o selecciona un nombre genérico para autocompletar datos relacionados.</div>
         @error('nombre_generico')<div class="invalid-feedback">{{ $message }}</div>@enderror
     </div>
 
+    <input type="hidden" id="{{ $prefix }}-producto-autocomplete-data" value='@json($productoAutocomplete)'>
+    <input type="hidden" id="{{ $prefix }}-generico-autocomplete-data" value='@json($genericoAutocomplete)'>
+
     @foreach ($catalogSelects as $field => $catalog)
-        <div class="col-md-6">
+        <div class="col-sm-6">
             <label class="form-label" for="{{ $prefix }}-{{ $field }}">{{ $catalog['label'] }}</label>
             <select id="{{ $prefix }}-{{ $field }}" name="{{ $field }}" class="form-select @error($field) is-invalid @enderror">
                 <option value="">Seleccione...</option>
@@ -47,15 +94,15 @@
         </div>
     @endforeach
 
-    <div class="col-md-4">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-concentracion">Concentración</label>
         <input id="{{ $prefix }}-concentracion" type="text" name="concentracion" class="form-control" value="{{ $value('concentracion') }}" maxlength="100">
     </div>
-    <div class="col-md-4">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-unidad-medida">Unidad de medida</label>
         <input id="{{ $prefix }}-unidad-medida" type="text" name="unidad_medida" class="form-control" value="{{ $value('unidad_medida') }}" maxlength="50">
     </div>
-    <div class="col-md-4">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-imagen">Imagen (JPG/JPEG)</label>
         <input
             id="{{ $prefix }}-imagen"
@@ -84,7 +131,7 @@
             </div>
         @endif
     </div>
-    <div class="col-md-4">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-imagen-credito">Crédito de la imagen</label>
         <input
             id="{{ $prefix }}-imagen-credito"
@@ -100,12 +147,12 @@
         <label class="form-label" for="{{ $prefix }}-accion-terapeutica">Acción terapéutica</label>
         <input id="{{ $prefix }}-accion-terapeutica" type="text" name="accion_terapeutica" class="form-control" value="{{ $value('accion_terapeutica') }}" maxlength="255">
     </div>
-    <div class="col-md-6">
+    <div class="col-sm-6">
         <label class="form-label" for="{{ $prefix }}-extras">Extras</label>
         <textarea id="{{ $prefix }}-extras" name="extras" class="form-control" rows="3" maxlength="2000">{{ $value('extras') }}</textarea>
         <div class="form-text">Datos adicionales que aparecerán en la imagen generada.</div>
     </div>
-    <div class="col-md-6">
+    <div class="col-sm-6">
         <label class="form-label">Inspección técnica</label>
         <div class="border rounded p-2 small text-muted">
             @if (! $isCreate && $producto?->ultimaInspeccionTecnica)

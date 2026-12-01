@@ -6,9 +6,11 @@
     <div class="page-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <h3 class="mb-0"><i class="bi bi-clipboard-check me-2" aria-hidden="true"></i>Inspección técnica</h3>
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createInspeccionModal">
-                <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva inspección
-            </button>
+            @can('inspecciones_tecnicas.crear')
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createInspeccionModal">
+                    <i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Nueva inspección
+                </button>
+            @endcan
         </div>
     </div>
 
@@ -81,28 +83,34 @@
                                             </td>
                                             <td class="text-break">{{ $inspeccion->inspector ?: 'No registrado' }}</td>
                                             <td class="text-center text-nowrap">
-                                                <a
-                                                    href="{{ route('admin.productos.index', ['search' => $inspeccion->producto?->codigo_producto]) }}"
-                                                    class="btn btn-sm btn-info me-1"
-                                                    aria-label="Ver producto {{ $inspeccion->producto?->codigo_producto }}">
-                                                    <i class="bi bi-eye" aria-hidden="true"></i>
-                                                </a>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-success me-1"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#editInspeccionModal-{{ $inspeccion->id }}"
-                                                    aria-label="Editar inspección {{ $inspeccion->id }}">
-                                                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-sm btn-danger"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#deleteInspeccionModal-{{ $inspeccion->id }}"
-                                                    aria-label="Eliminar inspección {{ $inspeccion->id }}">
-                                                    <i class="bi bi-trash-fill" aria-hidden="true"></i>
-                                                </button>
+                                                @can('productos.ver')
+                                                    <a
+                                                        href="{{ route('admin.productos.index', ['search' => $inspeccion->producto?->codigo_producto]) }}"
+                                                        class="btn btn-sm btn-info me-1"
+                                                        aria-label="Ver producto {{ $inspeccion->producto?->codigo_producto }}">
+                                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                                    </a>
+                                                @endcan
+                                                @can('inspecciones_tecnicas.editar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-success me-1"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#editInspeccionModal-{{ $inspeccion->id }}"
+                                                        aria-label="Editar inspección {{ $inspeccion->id }}">
+                                                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
+                                                @can('inspecciones_tecnicas.eliminar')
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#deleteInspeccionModal-{{ $inspeccion->id }}"
+                                                        aria-label="Eliminar inspección {{ $inspeccion->id }}">
+                                                        <i class="bi bi-trash-fill" aria-hidden="true"></i>
+                                                    </button>
+                                                @endcan
                                             </td>
                                         </tr>
                                     @empty

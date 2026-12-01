@@ -131,8 +131,47 @@ class AjusteControllerTest extends TestCase
             ->assertSee('Calle Principal 123')
             ->assertSee('contacto@farmacia.test')
             ->assertSee('https://farmacia.test')
-            ->assertSee('src="'.route('admin.ajustes.logo').'"', false)
+            ->assertSee('src="'.route('admin.ajustes.logo', ['v' => $ajuste->updated_at->getTimestamp()]).'"', false)
             ->assertDontSee($ajuste->logo, false);
+    }
+
+    public function test_uploaded_logo_replaces_the_existing_logo_without_creating_a_second_adjustment(): void
+    {
+        $user = User::factory()->create();
+        $logoAnterior = 'data:image/jpeg;base64,'.base64_encode('logo-anterior');
+        Ajuste::query()->create([
+            'nombre' => 'Farmacia Central',
+            'direccion' => 'Calle Principal 123',
+            'telefono' => '5551234567',
+            'email' => 'contacto@farmacia.test',
+            'divisa' => 'MXN',
+            'logo' => $logoAnterior,
+        ]);
+
+        $response = $this->actingAs($user)->post(route('admin.ajustes.store'), [
+            'nombre' => 'Farmacia Central',
+            'direccion' => 'Calle Principal 123',
+            'telefono' => '5551234567',
+            'email' => 'contacto@farmacia.test',
+            'divisa' => 'MXN',
+            'logo' => UploadedFile::fake()->image('logo-nuevo.jpg', 320, 180),
+        ]);
+
+        $response->assertRedirect(route('admin.ajustes.index'))
+            ->assertSessionHas('success', 'Ajustes guardados correctamente.');
+
+        $logoActualizado = Ajuste::query()->firstOrFail()->logo;
+        $this->assertNotSame($logoAnterior, $logoActualizado);
+        $this->assertStringStartsWith('data:image/jpeg;base64,', $logoActualizado);
+        $this->assertDatabaseCount('ajustes', 1);
+
+        $imageResponse = $this->get(route('admin.ajustes.logo'));
+        $imageResponse->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        $imageInfo = getimagesizefromstring($imageResponse->getContent());
+        $this->assertIsArray($imageInfo);
+        $this->assertSame('image/jpeg', $imageInfo['mime']);
     }
 
     public function test_logo_endpoint_serves_the_embedded_image(): void
@@ -151,6 +190,7 @@ class AjusteControllerTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertSee('contenido-jpeg', false);
     }
 
@@ -170,6 +210,7 @@ class AjusteControllerTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('Content-Type', 'image/svg+xml')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
             ->assertSee('<svg', false);
     }
 
